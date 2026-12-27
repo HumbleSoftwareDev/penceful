@@ -1,0 +1,118 @@
+'use strict';
+function exactKeys(value, names) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).sort().join(',') !== names.slice().sort().join(',')) throw new Error('Unrecognised budget fields. The file has not been changed.');
+}
+function dateNumber(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error('Use a valid date.');
+  const [year, month, day] = value.split('-').map(Number);
+  const time = Date.UTC(year, month - 1, day);
+  if (year < 1900 || new Date(time).toISOString().slice(0, 10) !== value) throw new Error('Use a valid date from 1900 onward.');
+  return time / 86400000;
+}
+function monthKey(value) {
+  if (typeof value !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) throw new Error('Choose a valid month.');
+  dateNumber(value + '-01'); return value;
+}
+function pennies(value, signed = false) {
+  if (!Number.isSafeInteger(value) || (!signed && value < 0)) throw new Error('Amounts must be whole pennies, with nonnegative row amounts.');
+  return value;
+}
+function addPennies(a, b) { return pennies(a + b, true); }
+function parseMoney(text) {
+  const value = String(text).trim();
+  if (!/^-?\d+(\.\d{1,2})?$/.test(value)) throw new Error('Enter an amount with at most two decimal places (for example 12.34).');
+  const [whole, decimal = ''] = value.replace('-', '').split('.');
+  const result = Number(whole + decimal.padEnd(2, '0')) * (value.startsWith('-') ? -1 : 1);
+  return pennies(result, true);
+}
+function lastWeekday(key) {
+  monthKey(key);
+  const [year, month] = key.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month, 0));
+  while (date.getUTCDay() === 0 || date.getUTCDay() === 6) date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+function shiftMonth(key, delta) {
+  monthKey(key); const [year, month] = key.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1 + delta, 1)).toISOString().slice(0, 7);
+}
+function newMonth(key) {
+  monthKey(key);
+  return { month: key, startDate: lastWeekday(shiftMonth(key, -1)), endDate: lastWeekday(key), balance: 0, regular: [], saved: [], borrowed: [] };
+}
+function suggestedMonth(today) {
+  dateNumber(today); const key = today.slice(0, 7);
+  return today >= lastWeekday(key) ? shiftMonth(key, 1) : key;
+}
+function newBudget(today) { return { format: 'penceful', version: 1, currency: 'GBP', months: [newMonth(suggestedMonth(today))] }; }
+function rejectDuplicateKeys(text) {
+  // JSON.parse has already checked grammar. Scan string tokens and container
+  // boundaries to detect duplicate keys that parsing would silently discard.
+  const stack = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '{') stack.push(new Set());
+    else if (text[i] === '[') stack.push(null);
+    else if (text[i] === '}' || text[i] === ']') stack.pop();
+    else if (text[i] === '"') {
+      const start = i++;
+      while (i < text.length) { if (text[i] === '\\') i += 2; else if (text[i] === '"') break; else i++; }
+      let next = i + 1; while (/\s/.test(text[next] || '') && next < text.length) next++;
+      const keys = stack[stack.length - 1];
+      if (text[next] === ':' && keys) {
+        const key = JSON.parse(text.slice(start, i + 1));
+        if (keys.has(key)) throw new Error('Duplicate JSON field: ' + key + '. File preserved; resolve it before editing.');
+        keys.add(key);
+      }
+    }
+  }
+}
+function parseBudget(text) {
+  const budget = JSON.parse(text);
+  rejectDuplicateKeys(text);
+  exactKeys(budget, ['format', 'version', 'currency', 'months']);
+  if (budget.format !== 'penceful' || budget.version !== 1 || budget.currency !== 'GBP' || !Array.isArray(budget.months) || budget.months.length > 1200) throw new Error('Unsupported Penceful budget format or version.');
+  const seen = new Set();
+  for (const m of budget.months) {
+    exactKeys(m, ['month', 'startDate', 'endDate', 'balance', 'regular', 'saved', 'borrowed']);
+    monthKey(m.month);
+    if (seen.has(m.month)) throw new Error('Each month must appear only once.'); seen.add(m.month);
+    if (dateNumber(m.startDate) >= dateNumber(m.endDate)) throw new Error('Next payday must be after the period start.');
+    pennies(m.balance, true);
+    for (const kind of ['regular', 'saved', 'borrowed']) {
+      if (!Array.isArray(m[kind]) || m[kind].length > 1000) throw new Error('Too many rows in this month.');
+      for (const row of m[kind]) {
+        exactKeys(row, kind === 'regular' ? ['description', 'date', 'amount', 'paid'] : ['description', 'amount']);
+        if (typeof row.description !== 'string' || row.description.length > 300) throw new Error('Descriptions must be text up to 300 characters.');
+        pennies(row.amount);
+        if (kind === 'regular') {
+          if (row.date !== '') dateNumber(row.date);
+          if (typeof row.paid !== 'boolean') throw new Error('Paid status must be true or false.');
+        }
+      }
+    }
+    budgetTotals(m, m.startDate); // Reject unsafe totals before accepting a file.
+  }
+  const periods = budget.months.slice().sort((a, b) => a.startDate.localeCompare(b.startDate));
+  for (let i = 1; i < periods.length; i++) if (periods[i].startDate < periods[i - 1].endDate) throw new Error('Budget periods overlap; check their payday dates.');
+  return budget;
+}
+function selectMonth(budget, today) {
+  dateNumber(today);
+  const matches = budget.months.filter(m => m.startDate <= today && today < m.endDate);
+  if (matches.length > 1) throw new Error('Budget periods overlap today; check their payday dates.');
+  return matches.length ? matches[0].month : suggestedMonth(today);
+}
+function budgetTotals(m, today) {
+  const sum = rows => rows.reduce((total, row) => addPennies(total, row.amount), 0);
+  const unpaid = sum(m.regular.filter(row => !row.paid));
+  const saved = sum(m.saved), borrowed = sum(m.borrowed);
+  const reserve = addPennies(saved, -borrowed);
+  const remaining = addPennies(addPennies(m.balance, -unpaid), -reserve);
+  const days = Math.max(0, dateNumber(m.endDate) - Math.max(dateNumber(today), dateNumber(m.startDate)));
+  function rate(multiplier) {
+    if (!days) return null;
+    const numerator = BigInt(Math.abs(remaining)) * BigInt(multiplier), denominator = BigInt(days);
+    return pennies(Number((numerator * 2n + denominator) / (denominator * 2n)) * Math.sign(remaining), true);
+  }
+  return { unpaid, saved, borrowed, reserve, remaining, days, perDay: rate(1), perWeek: rate(7) };
+}

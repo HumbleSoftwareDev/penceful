@@ -21,3 +21,7 @@ test('filenames cannot introduce paths or non-JSON extensions', () => {
   assert.throws(() => context.jsonFilename('budget.html'));
   assert.throws(() => context.jsonFilename(''));
 });
+test('only loopback preview origins disable service-worker caching', () => {
+  for (const hostname of ['localhost', '127.0.0.1', '[::1]']) assert.equal(context.isLocalPreview(hostname), true);
+  for (const hostname of ['humblesoftwaredev.github.io', 'localhost.example.com', 'example.com']) assert.equal(context.isLocalPreview(hostname), false);
+});

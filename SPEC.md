@@ -1,6 +1,6 @@
 # Penceful — Specification
 
-Status: GitHub Pages foundation prepared locally. Budgeting workflow discovery and publication remain outstanding.
+Status: first manual monthly budgeting slice implemented and cursory local testing reported by the user. Detailed device checks and publication are pending.
 
 ## Goal
 
@@ -16,7 +16,7 @@ The user chose a static GitHub Pages site with **local JSON files and manual ope
 - User manages file copies, backups and transfers through Files/iCloud Drive. No automatic cross-device sync, conflict detection or collaborative editing. iCloud is not local-only or conflict-free.
 - Warn before replacing unsaved edits, validate before saving and preserve original JSON text. Save a copy; never claim a share/download request proves that a file was saved. Ask the user to inspect the saved copy before marking changes saved.
 - No subscriptions, developer signing or periodic reinstall workflow. No installable PWA/manifest currently included.
-- Publishing must respect the existing staging/commit/push permission boundary. Nothing has been deployed.
+- Publishing must respect the existing staging/commit/push permission boundary. User reports the phone setup/testing worked after the GitHub Pages instructions; deployment has not been independently inspected and the agent has not pushed.
 
 ## Requirements and preferences
 
@@ -32,13 +32,33 @@ The user chose a static GitHub Pages site with **local JSON files and manual ope
 
 ## Current implementation
 
-The initial file workspace opens, validates and edits JSON; creates an empty document; shares/downloads an exact-text copy; and warns before replacing unsaved edits. It accepts JSON up to 1 MiB on import. Cancelling or rejecting an open/save leaves the current document intact. A saved-copy confirmation distinguishes user verification from a browser handoff. Tab-close warnings are browser-dependent, especially on iOS; manual saving remains essential.
+A manual monthly budget screen with period navigation, current-period default, balance, period dates, regular expenditure/paid flags, savings, borrowing from savings and available total/daily/weekly amounts. One JSON document contains all months. Rows can be added, edited and removed. A missing month is created only on request, initially empty; no automatic recurring-entry carry-forward or account-balance adjustment.
 
-No budgeting schema, bank parser or financial calculation has been selected or implemented. No automatic backups or writes to the original file. Browser/device checks and live GitHub Pages publication remain pending. See README.md for preview, deployment and acceptance steps.
+New budget files use format `penceful`, version 1, GBP, and a months array. Money is stored as integer pennies. Unknown schema versions/fields, duplicate JSON keys, invalid dates, overlapping periods and unsafe amounts are rejected before loading. Existing generic JSON remains editable via View or edit JSON; it is not silently converted to a budget. The original file is never written back automatically. Manual share/download, user-confirmed saved copies and unsaved-change guards remain in place. No bank parser is implemented.
 
-## Product discovery — next
+User reported Mac/phone foundation testing worked and cursory local testing of the new budgeting controls completed. Detailed physical-device acceptance remains pending. Desktop logic/DOM-shim tests do not establish layout, native picker/share behaviour or offline installation. The application-shell cache version was bumped for the new code. See README.md for acceptance steps.
 
-Ask about spreadsheet headings and formulas without private values, synthetic bank export format, budgeting period, commitments, transfers, savings and the definition of available-to-spend. Establish acceptance examples before implementing calculations.
+## Agreed budgeting rules
+
+- Payday is the last working day; budget payday-to-payday with a separate entry per month and navigation between months.
+- Regular expenditure has due date (optional), description, amount and Paid. Only unpaid rows are reserved: spreadsheet helper `IF(Paid=FALSE, Amount, 0)` confirmed by user.
+- Money Saved stays inside the current account balance and is reserved.
+- Money Owed means borrowing from the user's own savings, reducing the savings reserve.
+- **Savings reserve = total saved − total borrowed from savings.**
+- **Available = current account balance − unpaid regular expenditure − savings reserve.** Overdraft explicitly excluded at the user's request.
+- Use actual calendar days rather than the spreadsheet's DAYS360 convention, as confirmed by the user. The implementation includes today and excludes next payday; future periods use their full length. Ended periods display no daily/weekly rate rather than divide by zero.
+- Daily amount = available / remaining days; weekly rate = available × 7 / remaining days. Round each display independently to nearest penny; preserve negative totals, show warnings for negative available/reserve. Weekly rate is an extrapolation, not an additional pot.
+- Users update the bank balance manually. Ticking Paid removes the outgoing reserve; it does not alter the bank balance. Once the balance falls by the bill amount and it is marked paid, available stays unchanged.
+
+Implementation conventions disclosed for review: month labels use the **ending payday** (January spans the previous payday through the day before January's payday). Open the saved period containing today's local date; if absent, show the suggested current period and offer creation. Suggested payday dates are the last weekday, **not a bank-holiday calendar**; dates are editable and the UI asks users to check holidays/employer dates. Adjacent existing period boundaries are reused when creating a month. These conventions can be adjusted without changing the manual local-file architecture.
+
+Only spreadsheet structure and user-supplied formulas were used. Personal descriptions and financial values from the screenshot are not stored in the repository or fixtures.
+
+Fictional acceptance example used in tests: balance £1,500; saved £1,000; borrowed £200; unpaid bills £300 → reserve £800, available £400. Paying the bill and reducing balance by £300 leaves available £400. All fixture descriptions and amounts are invented.
+
+## Product discovery still needed
+
+Synthetic bank CSV headings and transaction identity/deduplication rules; whether/how regular bills and reserves carry forward into new months; employer holiday calendar if automatic payday suggestions beyond weekdays are wanted; handling/interpretation of historical account balances and transaction imports. Confirm before adding those capabilities.
 
 ## MVP — provisional
 
@@ -53,15 +73,26 @@ Data design candidates include integer minor currency units, explicit currency, 
 - [x] Add six website tests for validation, filenames, cancelled/invalid replacement and explicit saved-copy confirmation; syntax and diff checks pass.
 - [x] Add application-shell service worker that caches only application code/assets.
 - [x] Remove disposable technical prototypes, their fixtures/tests/results and obsolete discovery instructions at the user's request.
+- [x] Record user-reported successful Mac testing and phone setup/testing following GitHub Pages instructions (2026-12-27); detailed results not supplied.
 - [ ] Verify browser/iPhone/iPad opening, cancellation, invalid files, unsaved warnings, share/download and saved-copy round trip.
 - [ ] Verify offline reopening after initial online setup on target devices.
 - [x] Obtain specific approval to stage and commit the GitHub Pages workspace and project-note cleanup (2026-12-27). Push is not authorised.
-- [ ] Obtain push approval, configure GitHub Pages for `/docs` and verify the live result.
+- [ ] Independently verify the user-reported GitHub Pages setup/live result when needed. Any future agent push still requires explicit approval.
 - [ ] Discover spreadsheet workflow and synthetic bank format; agree available-to-spend examples and MVP scope.
-- [ ] Define data format and calculation acceptance tests.
+- [x] Capture payday-to-payday monthly entries/navigation/current-month default and spreadsheet table/summary structure, without personal entries or values.
+- [x] Confirm last-working-day payday, savings held inside account and Money Owed as borrowing from own savings; record supplied formulas without personal values.
+- [x] Confirm helper-cell/paid-state rules and use actual calendar days; cover the fictional remaining-money example in tests.
+- [x] Confirm no overdraft, unpaid helper rule and actual calendar days; implement the fictional remaining-money example as tests.
+- [x] Implement manual monthly budget schema, controls and calculations, preserving local JSON open/save. New months are empty; no bank import/carry-forward.
+- [x] Run full suite: 16 tests pass, all site JavaScript syntax and diff checks pass.
+- [x] Stop local previews registering an offline worker; unregister only the current preview scope and document using 127.0.0.1 to bypass an old localhost cache. Added loopback detection test; full suite 17 tests passes. Production offline caching retained.
+- [x] User reports cursory local budgeting tests completed and authorises committing this slice for publication/testing. Full physical-device acceptance remains pending; recurring monthly carry-forward explicitly deferred.
+- [ ] Verify new budget controls on Mac/iPhone/iPad: fictional example, month navigation, payday edits, saved-file round trip and negative/ended-period displays.
+- [ ] Confirm ending-payday labels and manual bank-holiday date adjustments suit the workflow.
+- [x] Define initial versioned monthly JSON and calculation acceptance tests; future schema changes require validation/migration.
 - [ ] Implement agreed budgeting features in small coherent increments.
 - [ ] Document file recovery, updates and known limitations as the app develops.
 
 ## Open decisions
 
-Budgeting semantics and bank formats; production JSON schema; save/copy naming and backup guidance; whether an installable home-screen app is wanted later. Preserve the chosen manual local-file workflow unless the user changes it.
+Bank export/transaction semantics; monthly carry-forward; automatic holiday calendar if wanted; save/copy naming and backup guidance; whether an installable home-screen app is wanted later. Preserve the chosen manual local-file workflow unless the user changes it.

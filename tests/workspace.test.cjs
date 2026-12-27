@@ -10,7 +10,7 @@ function workspace(share = async () => {}) {
     return elements.get(id);
   };
   const context = vm.createContext({ document: { getElementById: get }, window: { confirm: () => false, addEventListener() {} }, navigator: { canShare: () => true, share }, File });
-  vm.runInContext(fs.readFileSync('docs/document.js', 'utf8') + '\n' + fs.readFileSync('docs/app.js', 'utf8'), context);
+  vm.runInContext(fs.readFileSync('docs/document.js', 'utf8') + '\n' + fs.readFileSync('docs/budget.js', 'utf8') + '\n' + fs.readFileSync('docs/app.js', 'utf8'), context);
   return { get, context };
 }
 test('invalid or cancelled replacement preserves unsaved text', async () => {
@@ -40,7 +40,16 @@ test('cancelled share preserves the unsaved document', async () => {
   const { get } = workspace(async () => { const error = new Error('cancelled'); error.name = 'AbortError'; throw error; });
   get('new').onclick();
   await get('save').onclick();
-  assert.equal(get('editor').value, '{}\n');
+  assert.equal(JSON.parse(get('editor').value).format, 'penceful');
   assert.equal(get('badge').textContent, 'Unsaved changes');
   assert.equal(get('confirmed').hidden, true);
+});
+test('unsupported budget version cannot replace or save over the current document', async () => {
+  const { get } = workspace(); get('new').onclick();
+  const original = get('editor').value;
+  const value = JSON.parse(original); value.version = 999; const text = JSON.stringify(value);
+  get('file').files = [{ name: 'synthetic.json', size: text.length, text: async () => text }];
+  await get('file').onchange(); assert.equal(get('editor').value, original);
+  get('editor').value = text; get('editor').input();
+  assert.equal(get('save').disabled, true);
 });

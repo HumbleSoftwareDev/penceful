@@ -1,0 +1,44 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+// Exercises callbacks and displayed state only; these shims do not prove browser layout.
+class Element {
+  constructor(tag) { this.tag = tag; this.children = []; this.attributes = {}; this.textContent = ''; }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = nodes; }
+  setAttribute(key, value) { this.attributes[key] = value; }
+}
+function setup() {
+  const root = new Element('section');
+  const context = vm.createContext({ document: { getElementById: () => root, createElement: tag => new Element(tag) }, window: { confirm: () => true } });
+  vm.runInContext(fs.readFileSync('docs/budget.js', 'utf8') + '\n' + fs.readFileSync('docs/budget-ui.js', 'utf8'), context);
+  let value = context.newBudget('2027-01-10'); value.months[0].regular.push({ date: '', description: 'Synthetic bill', amount: 1000, paid: false });
+  const errors = [];
+  const render = () => context.renderBudget(JSON.stringify(value), '2027-01-10', (text, redraw) => { value = JSON.parse(text); if (redraw) render(); }, error => errors.push(error));
+  render();
+  function all(node = root) { return [node, ...node.children.flatMap(child => all(child))]; }
+  return { root, context, all, errors, value: () => value };
+}
+test('sequential form changes retain current values and controls while recomputing amounts', () => {
+  const ui = setup(); const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Current account')).children[0];
+  balance.value = '100.00'; balance.onchange();
+  assert.equal(ui.value().months[0].balance, 10000);
+  assert.ok(ui.all().includes(balance));
+  const amount = ui.all().find(node => node.attributes['aria-label'] === 'Regular expenditure row 1: Amount');
+  amount.value = '20.00'; amount.onchange();
+  assert.equal(ui.value().months[0].balance, 10000);
+  assert.equal(ui.value().months[0].regular[0].amount, 2000);
+  const paid = ui.all().find(node => node.attributes['aria-label'] === 'Regular expenditure row 1: Paid'); paid.checked = true; paid.onchange();
+  assert.equal(ui.value().months[0].regular[0].paid, true);
+  assert.equal(ui.errors.length, 0);
+});
+test('navigating to an absent month does not create it until requested', () => {
+  const ui = setup();
+  ui.all().find(node => node.tag === 'button' && node.textContent === 'Next').onclick();
+  assert.equal(ui.value().months.length, 1);
+  ui.all().find(node => node.tag === 'button' && node.textContent === 'Create this month').onclick();
+  assert.equal(ui.value().months.length, 2);
+  assert.equal(ui.value().months[1].startDate, ui.value().months[0].endDate);
+  assert.equal(ui.value().months[0].regular[0].description, 'Synthetic bill');
+});

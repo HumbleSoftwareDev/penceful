@@ -1,6 +1,6 @@
 'use strict';
 // JSON is validated but its source text is preserved, including whitespace and
-// duplicate keys. No budgeting schema or calculations have been selected yet.
+// duplicate keys. Penceful schema validation is applied separately by the app.
 function inspectDocument(text) {
   if (typeof text !== 'string' || text.length > 1048576) throw new Error('Choose JSON up to 1 MiB.');
   let value;
@@ -18,4 +18,7 @@ function jsonFilename(value) {
   }
   if (name.includes('.') && !name.toLowerCase().endsWith('.json')) throw new Error('Use a .json filename.');
   return name.toLowerCase().endsWith('.json') ? name : name + '.json';
+}
+function isLocalPreview(hostname) {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
 }

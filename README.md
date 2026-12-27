@@ -1,20 +1,22 @@
 # Penceful
 
-Penceful is moving to a small GitHub Pages site with local JSON files. The initial workspace opens, validates and edits JSON and saves a copy through the device's share sheet or browser download. Budgeting calculations and bank imports await workflow discovery.
+Penceful is moving to a small GitHub Pages site with local JSON files. The monthly budget tracks unpaid bills, savings reserved inside the account, and borrowing from those savings to show available money until payday. Open/save one JSON file manually through Files or the browser. Bank imports are not implemented yet.
 
 File contents stay in the browser tab and are not uploaded or stored in a browser database. GitHub receives normal requests for the site files. Save manually before closing. Keep previous file versions; there is no automatic backup, sync or conflict detection. A successful share/download request is not proof the file was saved: inspect it in Files and use the confirmation button. Private/normal browser restrictions can affect share/download. There is a 1 MiB input limit.
 
 ## Local preview
 
-From the repository root, run `python3 -m http.server 8000 --directory docs --bind 127.0.0.1`, then open `http://localhost:8000`. No dependencies or build step required. No real financial files should be placed inside this repository or web root. Preview server access stays on the Mac.
+From the repository root, run `python3 -m http.server 8000 --directory docs --bind 127.0.0.1`, then open `http://127.0.0.1:8000`. No dependencies or build step required. No real financial files should be placed inside this repository or web root. Preview server access stays on the Mac.
 
-Run `node --test`, `node --check docs/app.js` and `node --check docs/document.js`. Browser and physical-device behaviour still need verification.
+Service-worker caching is disabled on loopback preview addresses so local edits load directly. If an earlier localhost preview still shows old controls, use the 127.0.0.1 address above: it has a separate origin and does not reuse localhost's old worker. The current app also unregisters its old worker when loaded on a preview origin. It does not delete documents, files or unrelated registrations. Offline testing belongs on the HTTPS deployment, where caching stays enabled.
+
+Run `node --test`; check site JavaScript with `node --check` for app.js, document.js, budget.js, budget-ui.js and sw.js in docs/. User reports the initial file workspace worked on Mac/phone and cursory local checks of the new monthly screen completed; detailed physical-device acceptance remains pending.
 
 ## Publish to GitHub Pages
 
 The site is entirely inside `docs/`. With explicit approval for the specific commit and push, publish these changes to the chosen branch. In the repository's Settings → Pages, select Deploy from a branch, choose that branch and `/docs`, and Save. Enable HTTPS. This uses GitHub's existing branch-based Pages publishing, with `.nojekyll` and no custom CI or build pipeline.
 
-Repository: `HumbleSoftwareDev/penceful`. Expected project address after Pages setup: `https://humblesoftwaredev.github.io/penceful/` (not deployed or verified). No Git actions or remote Pages settings were changed in preparing this site.
+Repository: `HumbleSoftwareDev/penceful`. Project address: `https://humblesoftwaredev.github.io/penceful/`. User reports successful phone setup/testing after the Pages instructions; live deployment has not been independently inspected. The agent committed the foundation but has not pushed or changed remote Pages settings.
 
 ## Manual acceptance checks
 
@@ -25,3 +27,13 @@ Repository: `HumbleSoftwareDev/penceful`. Expected project address after Pages s
 5. Test text scaling, dark appearance, keyboard focus and portrait/landscape. After first online use, application files are cached for offline reopening; test offline reload after closing/reopening the page. The cache holds code/assets only, never document contents. The service worker updates when old tabs close; bump its cache version when application files change. Offline support on physical devices is unverified. Data remains in an open tab until it closes/reloads; no background save.
 
 Current requirements/decisions: SPEC.md. Never stage, commit or push without explicit approval.
+
+## Monthly budget acceptance
+
+1. Choose New budget. Month labels refer to the ending payday. Check/edit the period start and next payday: suggested dates skip weekends only, so adjust bank holidays. The current period is selected by local date when opening a budget.
+2. Use fictional amounts: balance £1,500; Money Saved £1,000; Money Owed to Savings £200; one unpaid bill £300. Available should be £400. There is no overdraft.
+3. Reduce balance to £1,200 and mark that bill Paid: available should still be £400. Paid flags do not change the bank balance automatically.
+4. Remaining days include today and exclude payday; daily = available/days, weekly = available×7/days, independently rounded to pennies. Future months use the whole period; ended months show no daily/weekly rate. Negative available/reserves are visible with a warning.
+5. Navigate Next/Previous or use the month picker. Viewing an absent month must not create saved data until Create this month is tapped. New months start empty. Navigate back and ensure earlier entries remain.
+6. Save a JSON copy, reopen it, and verify all months/paid flags/amounts. Opening defaults to the period containing today, so navigate to a historical month to inspect it. Repeat on iPhone/iPad with synthetic data only.
+7. This update changes the offline cache version. After deployment, close all old site tabs and reopen online to activate the updated worker before testing offline. No runtime storage of document data or financial uploads is added.

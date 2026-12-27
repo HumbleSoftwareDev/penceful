@@ -1,0 +1,122 @@
+'use strict';
+let displayedMonth = null;
+function resetBudgetView() { displayedMonth = null; }
+function renderBudget(text, today, onChange, onError) {
+  const root = document.getElementById('budget'); root.replaceChildren();
+  const value = JSON.parse(text);
+  if (!value || value.format !== 'penceful') { root.hidden = true; return; }
+  let budget = parseBudget(text); root.hidden = false;
+  let refreshNumbers = () => {};
+  if (!displayedMonth) displayedMonth = selectMonth(budget, today);
+  const el = (tag, text, className) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; };
+  const button = (label, handler) => { const node = el('button', label); node.type = 'button'; node.onclick = handler; return node; };
+  const money = value => value === null ? '—' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value / 100);
+  const label = key => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(key + '-01T12:00:00Z'));
+  function refresh() { renderBudget(text, today, onChange, onError); }
+  function change(mutate, redraw = true) {
+    try {
+      const copy = JSON.parse(text); mutate(copy);
+      const next = JSON.stringify(copy, null, 2) + '\n'; const checked = parseBudget(next);
+      onChange(next, redraw);
+      if (!redraw) { text = next; budget = checked; month = budget.months.find(m => m.month === displayedMonth); totals = budgetTotals(month, today); refreshNumbers(); }
+    } catch (error) { onError(error.message); }
+  }
+  const nav = el('div', undefined, 'month-nav');
+  nav.append(button('Previous', () => { displayedMonth = shiftMonth(displayedMonth, -1); refresh(); }));
+  const picker = el('input'); picker.type = 'month'; picker.value = displayedMonth; picker.setAttribute('aria-label', 'Budget month');
+  picker.onchange = () => { try { displayedMonth = monthKey(picker.value); refresh(); } catch (error) { onError(error.message); } };
+  nav.append(picker, button('Next', () => { displayedMonth = shiftMonth(displayedMonth, 1); refresh(); }), button('Current period', () => { displayedMonth = selectMonth(budget, today); refresh(); }));
+  root.append(nav, el('h2', label(displayedMonth)));
+  let month = budget.months.find(m => m.month === displayedMonth);
+  if (!month) {
+    root.append(el('p', 'No entry for this month yet. Create an empty period, then add your balance and commitments.'));
+    root.append(button('Create this month', () => change(copy => {
+      const next = newMonth(displayedMonth);
+      const previous = copy.months.find(m => m.month === shiftMonth(displayedMonth, -1));
+      const following = copy.months.find(m => m.month === shiftMonth(displayedMonth, 1));
+      if (previous) next.startDate = previous.endDate;
+      if (following) next.endDate = following.startDate;
+      copy.months.push(next); copy.months.sort((a, b) => a.month.localeCompare(b.month));
+    })));
+    return;
+  }
+  let totals = budgetTotals(month, today);
+  const summary = el('div', undefined, 'budget-summary');
+  const amounts = [];
+  for (const [title, amount] of [['Available to spend', totals.remaining], ['Per day', totals.perDay], ['Per week', totals.perWeek]]) {
+    const card = el('div'); const amountNode = el('strong', money(amount)); amounts.push(amountNode); card.append(el('span', title), amountNode); summary.append(card);
+  }
+  const daysNode = el('p', '', 'fine');
+  root.append(summary, daysNode);
+  function field(title, type, initial, handler, nonnegative = false) {
+    const wrapper = el('label', title); const input = el('input'); input.type = type; input.value = initial;
+    if (type === 'text') { input.inputMode = 'decimal'; input.autocomplete = 'off'; }
+    input.onchange = () => {
+      try {
+        const result = type === 'text' ? parseMoney(input.value) : (dateNumber(input.value), input.value);
+        if (nonnegative && result < 0) throw new Error('Use a nonnegative amount.');
+        handler(result);
+      } catch (error) { onError(title + ': ' + error.message); }
+    };
+    wrapper.append(input); return wrapper;
+  }
+  const updateMonth = (mutate, redraw = false) => change(copy => mutate(copy.months.find(m => m.month === displayedMonth)), redraw);
+  const inputs = el('div', undefined, 'period-fields');
+  inputs.append(field('Current account balance (£)', 'text', (month.balance / 100).toFixed(2), amount => updateMonth(m => { m.balance = amount; })),
+    field('Period starts (payday)', 'date', month.startDate, date => updateMonth(m => { m.startDate = date; })),
+    field('Next payday', 'date', month.endDate, date => updateMonth(m => { m.endDate = date; })));
+  root.append(inputs, el('p', 'Month names refer to the ending payday. Suggested dates are the last weekday; adjust them for bank holidays or your employer’s actual payday. Update the account balance yourself; ticking Paid does not change it.', 'fine'));
+  const reserve = el('p', 'Unpaid regular expenditure: ' + money(totals.unpaid) + ' · Savings reserved: ' + money(totals.reserve), 'reserve-line');
+  root.append(reserve);
+  const reserveWarning = el('p', 'Borrowing exceeds recorded savings. The negative reserve is included in the total; check these entries.', 'budget-warning');
+  const remainingWarning = el('p', 'The current balance does not cover the recorded reserves and unpaid commitments.', 'budget-warning');
+  root.append(reserveWarning, remainingWarning);
+  const tableTotals = {};
+  function table(kind, heading) {
+    const section = el('section', undefined, 'budget-table'); section.append(el('h3', heading));
+    const wrap = el('div', undefined, 'table-scroll'); const table = el('table'); const header = el('tr');
+    const headings = kind === 'regular' ? ['Due date', 'Description', 'Amount (£)', 'Paid', ''] : ['Description', 'Amount (£)', ''];
+    for (const title of headings) { const th = el('th', title); th.scope = 'col'; header.append(th); }
+    const thead = el('thead'); thead.append(header); const body = el('tbody');
+    month[kind].forEach((row, index) => {
+      const tr = el('tr');
+      function cellInput(name, type, initial, handler) {
+        const td = el('td'); const input = el('input'); input.type = type;
+        if (type === 'checkbox') input.checked = initial; else input.value = initial;
+        input.setAttribute('aria-label', heading + ' row ' + (index + 1) + ': ' + name);
+        if (name === 'Amount') input.inputMode = 'decimal';
+        if (name === 'Description') input.maxLength = 300;
+        input.onchange = () => {
+          try { handler(input); } catch (error) { onError(error.message); }
+        };
+        td.append(input); tr.append(td);
+      }
+      const update = (name, value) => updateMonth(m => { m[kind][index][name] = value; });
+      if (kind === 'regular') cellInput('Due date', 'date', row.date, input => update('date', input.value));
+      cellInput('Description', 'text', row.description, input => update('description', input.value));
+      cellInput('Amount', 'text', (row.amount / 100).toFixed(2), input => { const amount = parseMoney(input.value); if (amount < 0) throw new Error('Row amounts must not be negative.'); update('amount', amount); });
+      if (kind === 'regular') cellInput('Paid', 'checkbox', row.paid, input => update('paid', input.checked));
+      const remove = el('td'); const removeButton = button('Remove', () => {
+        if (window.confirm('Remove this ' + heading.toLowerCase() + ' row?')) updateMonth(m => { m[kind].splice(index, 1); }, true);
+      });
+      removeButton.setAttribute('aria-label', 'Remove ' + heading + ' row ' + (index + 1)); remove.append(removeButton); tr.append(remove); body.append(tr);
+    });
+    table.append(thead, body); wrap.append(table); section.append(wrap);
+    if (!month[kind].length) section.append(el('p', 'No entries yet.', 'fine'));
+    section.append(button('Add entry', () => updateMonth(m => { m[kind].push(kind === 'regular' ? { date: '', description: '', amount: 0, paid: false } : { description: '', amount: 0 }); }, true)));
+    const total = kind === 'regular' ? totals.unpaid : kind === 'saved' ? totals.saved : totals.borrowed;
+    tableTotals[kind] = el('p', (kind === 'regular' ? 'Unpaid total: ' : 'Total: ') + money(total), 'table-total'); section.append(tableTotals[kind]);
+    root.append(section);
+  }
+  table('regular', 'Regular expenditure'); table('saved', 'Money saved'); table('borrowed', 'Money owed to savings');
+  refreshNumbers = () => {
+    [totals.remaining, totals.perDay, totals.perWeek].forEach((amount, i) => { amounts[i].textContent = money(amount); });
+    daysNode.textContent = today < month.startDate ? totals.days + ' calendar days in this future period.' : totals.days ? totals.days + ' calendar days to payday · today included, payday excluded.' : 'This period has ended. Daily and weekly amounts are not available.';
+    reserve.textContent = 'Unpaid regular expenditure: ' + money(totals.unpaid) + ' · Savings reserved: ' + money(totals.reserve);
+    reserveWarning.hidden = totals.reserve >= 0; remainingWarning.hidden = totals.remaining >= 0;
+    tableTotals.regular.textContent = 'Unpaid total: ' + money(totals.unpaid);
+    tableTotals.saved.textContent = 'Total: ' + money(totals.saved);
+    tableTotals.borrowed.textContent = 'Total: ' + money(totals.borrowed);
+  };
+  refreshNumbers();
+}

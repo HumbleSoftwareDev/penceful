@@ -9,6 +9,8 @@
   <title>Penceful — your local workspace</title>
   <link rel="stylesheet" href="style.css">
   <script src="document.js" defer></script>
+  <script src="budget.js" defer></script>
+  <script src="budget-ui.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -17,19 +19,23 @@
     <section class="intro">
       <p class="eyebrow">A little clarity</p>
       <h1>A place for your<br>money to make sense.</h1>
-      <p class="lede">Open a JSON file from your device, make changes, and save a copy when you’re ready.</p>
-      <div class="actions"><button id="open" class="primary">Open JSON file</button><button id="new">New file</button></div>
+      <p class="lede">Your bills and savings, set aside. See what’s available until payday.</p>
+      <div class="actions"><button id="open" class="primary">Open budget</button><button id="new">New budget</button></div>
       <input id="file" type="file" accept=".json,application/json" hidden>
       <p class="fine">File contents stay in this browser tab. Opening a file does not upload it. Save before closing—this workspace does not save automatically. The page prepares an offline copy after your first online visit.</p>
     </section>
 
     <section class="workspace" aria-labelledby="workspace-title">
       <div class="workspace-heading"><div><p class="eyebrow">Your workspace</p><h2 id="workspace-title">No file open</h2></div><span id="badge" class="badge">Ready when you are</span></div>
-      <div id="empty" class="empty"><span class="file-mark" aria-hidden="true">{ }</span><h3>Start with a file</h3><p>Choose a JSON file, or create an empty one.<br>You’ll be able to review its contents here.</p></div>
+      <div id="empty" class="empty"><span class="file-mark" aria-hidden="true">{ }</span><h3>Your month starts here</h3><p>Open your saved budget, or create a new one.<br>Keep all your months together in one JSON file.</p></div>
       <div id="document" hidden>
+        <p id="budget-error" role="alert" hidden></p>
+        <section id="budget" aria-label="Monthly budget" hidden></section>
+        <details class="raw-json"><summary>View or edit JSON</summary>
         <label for="editor">JSON contents</label>
-        <p class="fine">Initial file workspace. Budget import formats and calculations will be added after we agree the budgeting workflow.</p>
+        <p class="fine">Use the budget controls above for everyday edits. Other JSON files remain editable here; only Penceful budget files have monthly controls.</p>
         <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="validation" aria-label="JSON contents"></textarea>
+        </details>
         <p id="validation" role="status"></p>
         <div class="save-bar"><div class="filename"><label for="filename">Save as</label><input id="filename" value="budget.json" maxlength="100" autocomplete="off" spellcheck="false"></div><button id="save" class="primary">Save JSON copy</button></div>
         <p class="fine">On iPhone or iPad, choose Save to Files from the share sheet when available. Otherwise your browser downloads a copy. Check the file in Files before replacing your original.</p>
