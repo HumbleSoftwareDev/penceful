@@ -1,0 +1,46 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+// DOM/OS shims check application state only, not browser picker/share behaviour.
+function workspace(share = async () => {}) {
+  const elements = new Map();
+  const get = id => {
+    if (!elements.has(id)) elements.set(id, { value: '', files: [], dataset: {}, textContent: '', hidden: true, addEventListener(type, handler) { this[type] = handler; }, focus() {}, click() {} });
+    return elements.get(id);
+  };
+  const context = vm.createContext({ document: { getElementById: get }, window: { confirm: () => false, addEventListener() {} }, navigator: { canShare: () => true, share }, File });
+  vm.runInContext(fs.readFileSync('docs/document.js', 'utf8') + '\n' + fs.readFileSync('docs/app.js', 'utf8'), context);
+  return { get, context };
+}
+test('invalid or cancelled replacement preserves unsaved text', async () => {
+  const { get } = workspace();
+  get('new').onclick();
+  get('editor').value = '{"synthetic":3}'; get('editor').input();
+  for (const text of ['{invalid', '{"other":4}']) {
+    get('file').files = [{ name: 'synthetic.json', size: text.length, text: async () => text }];
+    await get('file').onchange();
+    assert.equal(get('editor').value, '{"synthetic":3}');
+    assert.equal(get('badge').textContent, 'Unsaved changes');
+  }
+});
+test('save handoff alone does not clear unsaved state; explicit confirmation does', async () => {
+  let sent;
+  const { get } = workspace(async payload => { sent = payload.files[0]; });
+  get('new').onclick();
+  get('editor').value = '{"synthetic":7}\n'; get('editor').input();
+  await get('save').onclick();
+  assert.equal(await sent.text(), '{"synthetic":7}\n');
+  assert.equal(get('badge').textContent, 'Unsaved changes');
+  assert.equal(get('confirmed').hidden, false);
+  get('confirmed').onclick();
+  assert.equal(get('badge').textContent, 'Unchanged');
+});
+test('cancelled share preserves the unsaved document', async () => {
+  const { get } = workspace(async () => { const error = new Error('cancelled'); error.name = 'AbortError'; throw error; });
+  get('new').onclick();
+  await get('save').onclick();
+  assert.equal(get('editor').value, '{}\n');
+  assert.equal(get('badge').textContent, 'Unsaved changes');
+  assert.equal(get('confirmed').hidden, true);
+});

@@ -1,0 +1,6 @@
+# Personal runtime files belong outside the repository. Synthetic fixtures remain tracked.
+/budget.json
+/budget-*.json
+/data/
+/backups/
+.DS_Store

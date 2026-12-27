@@ -1,108 +1,67 @@
 # Penceful — Specification
 
-Status: discovery / technical prototype. No production architecture selected.
+Status: GitHub Pages foundation prepared locally. Budgeting workflow discovery and publication remain outstanding.
 
 ## Goal
 
 Build a small personal budgeting utility that imports bank exports and answers how much money remains available to spend. Replace the existing spreadsheet workflow only once its requirements are understood. Prioritise ownership, privacy, simplicity and longevity over features.
 
-## Constraints
+## Architecture decision — 2026-12-27
 
-- iPhone and iPad are primary targets; Mac is desirable but secondary.
-- All application processing must occur on-device, including imports and calculations. No backend, analytics, telemetry, external fonts, remote dependencies, bank APIs or financial data uploads.
-- No recurring developer signing, subscriptions or periodic reinstall requirements.
-- Work offline once required files are present locally. iCloud Drive is acceptable as optional user-controlled synchronisation, not as a prerequisite for calculations. iCloud is not strictly local storage; document its privacy and availability implications.
-- Prefer ordinary, human-readable, portable files. JSON is the initial candidate, not a mandated schema.
-- Use synthetic fixtures exclusively. Never request real statements or financial values.
-- Prefer a self-contained HTML file with embedded CSS and vanilla JavaScript. No build tooling or runtime dependencies unless evidence justifies them.
+The user chose a static GitHub Pages site with **local JSON files and manual open/save**, explicitly preferring that over browser data storage. The earlier technical investigation has ended; its disposable files, tests, fixtures and results were removed at the user's request.
 
-## Confirmed preferences
+- Use vanilla HTML/CSS/JavaScript with no framework, build step or runtime dependencies. The site is in `docs/`.
+- All file processing happens on-device in the browser tab. No backend, analytics, telemetry, external fonts/scripts, bank APIs or financial uploads. GitHub receives normal requests for application code/assets; code hosting is a trust/update dependency.
+- Keep document contents in memory until the user saves. No browser database or automatic document persistence. A service worker caches application files only for offline reopening after an online visit; it never caches user JSON. Device verification is pending.
+- User manages file copies, backups and transfers through Files/iCloud Drive. No automatic cross-device sync, conflict detection or collaborative editing. iCloud is not local-only or conflict-free.
+- Warn before replacing unsaved edits, validate before saving and preserve original JSON text. Save a copy; never claim a share/download request proves that a file was saved. Ask the user to inspect the saved copy before marking changes saved.
+- No subscriptions, developer signing or periodic reinstall workflow. No installable PWA/manifest currently included.
+- Publishing must respect the existing staging/commit/push permission boundary. Nothing has been deployed.
 
-- Project name: Penceful (working name).
-- Launch: an Apple Shortcut on the home screen is acceptable. A slightly fiddly one-off setup per device is acceptable; routine use should be seamless.
-- Usage: assume only one device actively edits at a time. Still detect stale revisions and avoid silent overwrites; iCloud sync is asynchronous.
-- Storage: one authoritative `budget.json` with automatic timestamped backups. Validate before replacing data, preserve the last known good version, and test recovery. Agree backup retention before implementation.
+## Requirements and preferences
 
-- Development: Codex in VS Code on Mac; physical iPhone and iPad available for user-run tests.
-- Persistence: strongly prefer automatic saves to an authoritative JSON file in iCloud Drive. Manual import/export is a diagnostic fallback, not an accepted daily workflow. Ask before relaxing this preference.
-- Runtime: prefer built-in Apple functionality; third-party wrappers require explicit approval.
-- Distribution: prefer application code and data in iCloud Drive; no external hosting unless explicitly approved.
-- Interface: native Apple look and feel, using system fonts, familiar controls, responsive layouts, Dynamic Type/browser text scaling, light/dark appearance and accessible touch targets. No need to mimic native controls at the expense of simplicity.
-- Testing: no prescribed framework; prefer Node's built-in test runner for deterministic JavaScript if Node is available. Ask before adding dependencies.
-- Git: individual commit approval and staging/pushing restrictions confirmed; see AGENTS.md.
+- iPhone and iPad are primary targets; Mac is desirable but secondary. Develop in VS Code on Mac; user can run physical-device tests.
+- Native Apple visual style: system fonts, accessible controls, responsive layouts, text scaling, light/dark appearance and adequate touch targets. Avoid UI libraries.
+- A home-screen Shortcut and one-off setup are acceptable; minimise everyday friction.
+- Assume one editing device at a time. Each tab is an independent working copy; users must choose and transfer the latest saved file themselves.
+- Use ordinary, portable, human-readable JSON. Keep real financial files outside the repository. Use synthetic data in tests, logs and examples.
+- Treat imported content as untrusted: validate it, render text safely, never execute it, and never discard invalid content silently.
+- Keep solutions small, readable and maintainable. Use Node's built-in test runner for deterministic logic; no dependency installation without approval. Browser/OS behaviour requires actual manual checks, not mocks.
+- Work offline after application files have been cached and local data is available. Offline support is implemented but not yet verified on devices.
+- Never stage, commit or push without specific explicit permission. See AGENTS.md.
 
-## Phase 0 — Technical discovery (current scope)
+## Current implementation
 
-The first deliverable is a disposable, self-contained `prototype.html`, not a budgeting app. Its interface should report observable results and errors, rather than assume capabilities based on browser detection. Include brief instructions and synthetic CSV/JSON fixtures. Do not implement financial features yet.
+The initial file workspace opens, validates and edits JSON; creates an empty document; shares/downloads an exact-text copy; and warns before replacing unsaved edits. It accepts JSON up to 1 MiB on import. Cancelling or rejecting an open/save leaves the current document intact. A saved-copy confirmation distinguishes user verification from a browser handoff. Tab-close warnings are browser-dependent, especially on iOS; manual saving remains essential.
 
-### Experiments
+No budgeting schema, bank parser or financial calculation has been selected or implemented. No automatic backups or writes to the original file. Browser/device checks and live GitHub Pages publication remain pending. See README.md for preview, deployment and acceptance steps.
 
-| ID | Experiment | Evidence / acceptance criterion |
-|---|---|---|
-| P01 | Open HTML directly from iCloud Drive in Files | Record actual viewer, OS version, whether interface renders and JavaScript button/counter runs. |
-| P02 | Launch alternatives using built-in iOS facilities | Test feasible Files/Shortcuts launch paths, including a home-screen Shortcut; record steps, friction and whether JavaScript works. Do not assume Safari can open file URLs. |
-| P03 | Import files | Select synthetic CSV and JSON through a file picker; display parsed values and useful errors. Test cancellation and malformed files. |
-| P04 | Export JSON | Save generated JSON to Files/iCloud Drive; reopen it and verify round-trip equality. Record whether overwrite is possible or requires manual replacement. |
-| P05 | Browser persistence | Test localStorage or other available storage across close/reopen, restart and a changed launch path. Record failures; do not treat browser storage as durable financial storage. |
-| P06 | Adjacent files | Test relative fetch of a neighbouring JSON fixture and supported file APIs, recording actual restrictions. No permission bypasses. |
-| P07 | Offline | With required files downloaded, repeat launch, import, calculation and export in aeroplane mode (Wi-Fi off). Test missing local files separately. |
-| P08 | Cross-device | Test automatic save and reopen on each device if supported; allow iCloud to sync, verify the same revision on the other device, and reverse direction. Manual export/import is a separate fallback experiment. Record sync delays and manual steps. |
-| P11 | Automatic persistence | After initial setup, change synthetic data, save automatically without a picker or share sheet, close/reopen and verify the saved JSON in Files. Repeat offline and after restart. Record whether permission survives relaunch, whether the same file is updated, and whether failures are visible. Test built-in Shortcuts file actions separately if needed. |
-| P09 | Data safety | Test cancelled/failed writes, stale copies, backup recovery and accidental overlapping edits where applicable. Assume sequential editing in normal use; do not build collaborative editing. No silent data loss or overwrite of newer data. |
-| P10 | Privacy | Inspect code for network calls and external resources; where practical inspect network activity. Offline success alone does not prove absence of telemetry. |
+## Product discovery — next
 
-Record each result in `PROTOTYPE_RESULTS.md`: experiment ID, device/OS, launch method, steps, expected and actual results, pass/fail/blocked, limitations and next action. Desktop tests are not evidence of iOS behaviour. Codex must ask the user to run physical-device tests it cannot perform. Never mark an unrun test as passed.
+Ask about spreadsheet headings and formulas without private values, synthetic bank export format, budgeting period, commitments, transfers, savings and the definition of available-to-spend. Establish acceptance examples before implementing calculations.
 
-### Architecture decision gate
+## MVP — provisional
 
-Evaluate in this order, stopping when a satisfactory solution is demonstrated:
+Likely capabilities: import bank CSV, validate and deduplicate transactions, categorise as needed, calculate available-to-spend, show import status, manually save/open JSON and restore saved copies. Scope and order require user agreement. No speculative reporting or account integrations.
 
-1. Single HTML file opened directly from iCloud Drive; explicit JSON import/export is acceptable for evaluation, not yet approved for daily use.
-2. The same HTML with a minimal built-in Shortcuts launcher or file-handling workflow, if feasible.
-3. The same HTML in a minimal Scriptable wrapper providing native file access. Assess third-party trust, offline behaviour and ongoing availability; obtain approval before adopting it.
-4. An offline-capable PWA with initial HTTPS hosting and explicit file import/export, only if the user accepts hosting and storage trade-offs.
-
-Native signed applications are out of scope unless the user revisits the signing constraint. Do not build all alternatives in parallel. Record the chosen approach, evidence, rejected options, remaining risks and user approval. A working interface alone does not pass the gate. Automatic persistence to the intended iCloud file is a preferred acceptance criterion; browser-only persistence is not equivalent. If built-in approaches cannot achieve it, present evidence and ask the user to choose between manual saves, a third-party wrapper, or another compromise. Do not silently select one.
-
-## Phase 1 — Product discovery (deferred)
-
-After the architecture gate, ask about spreadsheet structure (headings and formulas, no private values), bank export format (synthetic example), budgeting period, commitments, transfers, savings and definition of available-to-spend. Establish acceptance examples before implementing calculations.
-
-## Phase 2 — MVP (provisional)
-
-Likely capabilities: import bank CSV, validate and deduplicate transactions, categorise as needed, calculate available-to-spend, show import status, persist/export data and restore backups. Scope and order require user approval. No speculative reporting, account integrations or complex frameworks.
-
-Data design candidates: integer minor currency units, explicit currency, stable transaction identity, schema version, deterministic calculations, validation before replacing data, recoverable backups and conflict detection. Confirm requirements before locking down schema. Use one authoritative `budget.json` with automatic timestamped backups. Never silently discard or overwrite data.
+Data design candidates include integer minor currency units, explicit currency, stable transaction identity, schema version and deterministic calculations. Confirm requirements before fixing the schema.
 
 ## Living TODO list
 
-Update this list in the same working change as progress. Add discovered tasks and blockers; check items only when evidence supports completion. Keep deferred items visible and distinguish implemented from device-verified.
-
-### Discovery
-- [x] Confirm development environment, iCloud preference, automatic persistence preference, built-in runtime preference, UI style, Git workflow and test tooling preference.
-- [ ] Record actual target OS versions and document one-off setup and everyday launch friction.
-- [x] Confirm home-screen Shortcut, one-off setup, single-editor usage and authoritative JSON with timestamped backups.
-- [ ] Inspect repository and existing instructions; establish minimal test approach.
-- [ ] Create self-contained technical prototype and synthetic fixtures.
-- [ ] Add automated tests for pure parsing/round-trip logic and relevant error cases.
-- [ ] Run available desktop tests and record results.
-- [ ] P01–P02: verify direct iOS launch and JavaScript; investigate built-in launch alternatives if needed.
-- [ ] P03–P04: verify file import/export on target devices.
-- [ ] P05–P06: verify persistence and adjacent file access.
-- [ ] P11: verify automatic persistence and durable file permissions.
-- [ ] P07: verify offline behaviour.
-- [ ] P08: verify cross-device workflow.
-- [ ] P09–P10: verify data safety and privacy limitations.
-- [ ] Evaluate next architecture candidate only if necessary.
-- [ ] Record architecture decision and obtain user approval.
-
-### Deferred
-- [ ] Discover budgeting workflow and agree MVP scope.
-- [ ] Define data format and calculation acceptance examples.
-- [ ] Implement approved MVP in small end-to-end increments where useful.
-- [ ] Verify backup/restore, offline operation and target-device usability.
-- [ ] Document installation, updates, recovery and known limitations.
+- [x] Record GitHub Pages and manual local JSON open/save decision.
+- [x] Prepare buildless `docs/` site with local file workspace and unsaved-edit safeguards.
+- [x] Add six website tests for validation, filenames, cancelled/invalid replacement and explicit saved-copy confirmation; syntax and diff checks pass.
+- [x] Add application-shell service worker that caches only application code/assets.
+- [x] Remove disposable technical prototypes, their fixtures/tests/results and obsolete discovery instructions at the user's request.
+- [ ] Verify browser/iPhone/iPad opening, cancellation, invalid files, unsaved warnings, share/download and saved-copy round trip.
+- [ ] Verify offline reopening after initial online setup on target devices.
+- [x] Obtain specific approval to stage and commit the GitHub Pages workspace and project-note cleanup (2026-12-27). Push is not authorised.
+- [ ] Obtain push approval, configure GitHub Pages for `/docs` and verify the live result.
+- [ ] Discover spreadsheet workflow and synthetic bank format; agree available-to-spend examples and MVP scope.
+- [ ] Define data format and calculation acceptance tests.
+- [ ] Implement agreed budgeting features in small coherent increments.
+- [ ] Document file recovery, updates and known limitations as the app develops.
 
 ## Open decisions
 
-Target OS versions; backup retention and recovery details; whether any manual-save compromise is acceptable if automatic persistence proves impossible; whether to approve a third-party runtime or hosting if built-in approaches fail; stale-copy detection and recovery mechanism; budgeting semantics and bank export formats. None should be silently assumed.
+Budgeting semantics and bank formats; production JSON schema; save/copy naming and backup guidance; whether an installable home-screen app is wanted later. Preserve the chosen manual local-file workflow unless the user changes it.

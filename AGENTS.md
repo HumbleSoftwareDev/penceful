@@ -2,17 +2,17 @@
 
 ## Start here
 
-Read `SPEC.md`, its living TODO list, and `PROTOTYPE_RESULTS.md` if present. Inspect existing repository instructions and working tree before changing anything. The current phase is technical discovery. Do not start production budgeting functionality or select a fallback architecture without the agreed decision gate.
+Read `SPEC.md` and its living TODO list. Inspect existing repository instructions and working tree before changing anything. The user chose GitHub Pages with local JSON files and manual open/save. Do not start budgeting calculations before product workflow discovery.
 
 ## Confirmed environment and preferences
 
 - Develop on Mac using Codex in VS Code. The user can run manual tests on physical iPhone and iPad; provide concise reproducible steps and request results.
-- Prefer built-in Apple capabilities, iCloud Drive distribution/storage and automatic JSON persistence. Do not treat manual export or browser-only storage as an approved substitute. Obtain approval for any compromise.
+- Current runtime/distribution: static GitHub Pages, vanilla HTML/CSS/JavaScript. User explicitly chose local JSON files with manual open/save over browser storage. iCloud Drive may hold manually saved files; automatic iCloud persistence is no longer required. No third-party runtime or backend.
 - Prefer a native Apple visual style with system fonts, accessible controls and responsive layouts; avoid UI libraries unless justified.
 - No preferred test framework: use Node's built-in test runner if available and suitable; do not install dependencies without approval.
 
 - A home-screen Apple Shortcut and one-off setup per device are acceptable; minimise everyday friction.
-- Assume one active editing device at a time. Use one authoritative `budget.json` with automatic timestamped backups; guard against stale copies and failed writes. Do not build collaborative editing.
+- Assume one active editing device at a time. User manages file copies and backups; warn about unsaved changes and avoid claims of verified writes or automatic sync. No collaborative editing.
 - No additional coding conventions are prescribed.
 
 ## Working style
@@ -44,15 +44,8 @@ Read `SPEC.md`, its living TODO list, and `PROTOTYPE_RESULTS.md` if present. Ins
 - Treat imports as untrusted data: validate inputs, render descriptions as text, never execute imported content. No eval-based parsing.
 - Do not silently overwrite newer data or discard invalid data. Design recoverable saves and backups once storage is chosen. Do not claim iCloud is local-only or conflict-free.
 
-## Prototype discipline
-
-- First test the simplest single-file HTML approach on actual target devices. Record results against experiment IDs in `SPEC.md`.
-- Keep prototype code disposable; do not turn a spike into production code by default. Reuse proven logic where appropriate.
-- Clearly distinguish observed results, hypotheses, desktop results and unverified iOS assumptions. If physical devices are unavailable, provide exact manual steps and ask the user for results.
-- Do not add Scriptable, hosting, native signing or other dependencies without discussing the evidence and obtaining approval.
-
 ## Maintain project state
 
 - Update the TODO list in `SPEC.md` as work progresses, including newly discovered work, blockers and next steps. Keep it accurate even when no commit is made.
-- Maintain `PROTOTYPE_RESULTS.md` during discovery. Record decisions and their rationale in `SPEC.md`; do not silently change agreed requirements.
+- Record decisions and their rationale in `SPEC.md`; do not silently change agreed requirements. Distinguish desktop checks from actual browser/device verification.
 - At the end of each increment, report what changed, why, tests run/results, device verification still needed, limitations, assumptions and next recommended action. State whether anything was committed. If proposing a commit, request explicit permission and stop before committing.
