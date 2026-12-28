@@ -1,7 +1,7 @@
 'use strict';
 const auditKinds = ['regular', 'weekly', 'saved', 'borrowed'];
 function auditSnapshot(budget) {
-  return JSON.parse(JSON.stringify({ regularBills: budget.regularBills, months: budget.months }));
+  return JSON.parse(JSON.stringify({ regularBills: budget.regularBills, months: budget.months, ...(budget.year !== null ? { year: budget.year, source: budget.source } : {}) }));
 }
 function auditKey(value) {
   if (Array.isArray(value)) return '[' + value.map(auditKey).join(',') + ']';
@@ -14,6 +14,7 @@ function auditTimestamp(value) {
 function auditEntities(snapshot) {
   const entities = new Map();
   const put = (target, month, id, value) => entities.set(JSON.stringify([target, month, id]), { target, month, id, value });
+  if (Object.hasOwn(snapshot, 'year')) put('document', null, 'document', { year: snapshot.year, source: snapshot.source });
   for (const bill of snapshot.regularBills) put('regularBill', null, bill.id, bill);
   for (const month of snapshot.months) {
     put('month', month.month, month.month, { month: month.month, startDate: month.startDate, endDate: month.endDate, balance: month.balance });
@@ -32,6 +33,9 @@ function auditChanges(before, after) {
   return changes;
 }
 function assignEntryIds(budget, audit) {
+  for (const month of budget.months) for (const kind of auditKinds) for (const row of month[kind]) {
+    if (row.entryId) audit.nextEntryId = Math.max(audit.nextEntryId, Number(row.entryId.slice(6)) + 1);
+  }
   for (const month of budget.months) for (const kind of auditKinds) for (const row of month[kind]) {
     if (!row.entryId) row.entryId = 'entry-' + audit.nextEntryId++;
   }
@@ -75,10 +79,11 @@ function applyBudgetJSON(original, edited, timestamp = new Date().toISOString())
   const before = parseBudget(original);
   const raw = JSON.parse(edited); rejectDuplicateKeys(edited);
   // Validate proposed data with history detached so new rows may omit identities.
-  const history = raw && raw.version === 5 ? raw.audit : null;
+  const history = raw && raw.version >= 5 ? raw.audit : null;
   if (auditKey(before.audit) !== auditKey(history)) throw new Error('Keep recorded history unchanged when editing JSON.');
-  if (raw && raw.version === 5) raw.audit = null;
+  if (raw && raw.version >= 5) raw.audit = null;
   const proposed = parseBudget(JSON.stringify(raw));
+  if (before.year !== proposed.year || auditKey(before.source) !== auditKey(proposed.source)) throw new Error('Use the yearly file controls to change year/source metadata.');
   if (auditKey(auditSnapshot(before)) === auditKey(auditSnapshot(proposed))) return original;
   return recordBudgetChange(original, copy => { copy.regularBills = proposed.regularBills; copy.months = proposed.months; }, timestamp);
 }
@@ -95,9 +100,9 @@ function validateBudgetAudit(budget) {
   if (typeof audit.documentId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(audit.documentId) || !['existing', 'created'].includes(audit.origin)) throw new Error('Invalid history identity or origin.');
   auditTimestamp(audit.startedAt); auditTimestamp(audit.lastUpdatedAt);
   if (!Number.isSafeInteger(audit.nextEntryId) || audit.nextEntryId <= greatest) throw new Error('Invalid next history entry identity.');
-  exactKeys(audit.baseline, ['regularBills', 'months']);
+  exactKeys(audit.baseline, Object.hasOwn(audit.baseline || {}, 'year') ? ['regularBills', 'months', 'year', 'source'] : ['regularBills', 'months']);
   // Validate the baseline as ordinary budget data, without recursively validating history.
-  parseBudget(JSON.stringify({ format: 'penceful', version: 5, currency: 'GBP', ...audit.baseline, audit: null }));
+  parseBudget(JSON.stringify({ format: 'penceful', version: 6, currency: 'GBP', year: null, source: null, ...audit.baseline, audit: null }));
   const replay = auditEntities(audit.baseline);
   for (const entity of replay.values()) {
     if (auditKinds.includes(entity.target)) {
@@ -114,8 +119,8 @@ function validateBudgetAudit(budget) {
     if (!Array.isArray(event.changes) || !event.changes.length || event.changes.length > 10000) throw new Error('Invalid history change list.');
     for (const change of event.changes) {
       exactKeys(change, ['target', 'month', 'id', 'before', 'after']);
-      if (!['regularBill', 'month', ...auditKinds].includes(change.target) || typeof change.id !== 'string' || change.id.length > 100) throw new Error('Invalid history change target.');
-      if (change.target === 'regularBill') { if (change.month !== null) throw new Error('Invalid bill history period.'); }
+      if (!['document', 'regularBill', 'month', ...auditKinds].includes(change.target) || typeof change.id !== 'string' || change.id.length > 100) throw new Error('Invalid history change target.');
+      if (['document', 'regularBill'].includes(change.target)) { if (change.month !== null) throw new Error('Invalid bill history period.'); }
       else monthKey(change.month);
       if (change.target === 'month' && change.id !== change.month) throw new Error('Invalid history month identity.');
       if (auditKinds.includes(change.target)) {
@@ -128,7 +133,8 @@ function validateBudgetAudit(budget) {
         if (typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid history value.');
         if ((change.target === 'regularBill' && value.id !== change.id) || (change.target === 'month' && value.month !== change.id) || (auditKinds.includes(change.target) && value.entryId !== change.id)) throw new Error('History value identity mismatch.');
         // Validate historical values independently of today's reserve calculations.
-        if (change.target === 'regularBill') validateRegularBill(value);
+        if (change.target === 'document') { exactKeys(value, ['year', 'source']); if (change.id !== 'document') throw new Error('Invalid year-file history identity.'); validateYearMetadata({ ...value, months: [] }); }
+        else if (change.target === 'regularBill') validateRegularBill(value);
         else if (change.target === 'month') {
           exactKeys(value, ['month', 'startDate', 'endDate', 'balance']); monthKey(value.month); pennies(value.balance, true);
           if (dateNumber(value.startDate) >= dateNumber(value.endDate)) throw new Error('Invalid historical period dates.');
@@ -138,6 +144,7 @@ function validateBudgetAudit(budget) {
             keys.push('billId');
             if (typeof value.billId !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(value.billId)) throw new Error('Invalid historical bill identity.');
           }
+          if (change.target === 'regular' && Object.hasOwn(value, 'carryFrom')) { keys.push('carryFrom'); validateCarryFrom(value.carryFrom, change.month); }
           exactKeys(value, keys.concat('entryId'));
           if (typeof value.description !== 'string' || value.description.length > 300) throw new Error('Invalid historical description.');
           pennies(change.target === 'weekly' ? value.weeklyAmount : value.amount);

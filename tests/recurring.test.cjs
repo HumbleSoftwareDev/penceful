@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const c = vm.createContext({ TextEncoder,});
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8'), c);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/yearly.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8'), c);
 const bill = (changes = {}) => ({ id: 'bill-1', description: 'Fictional internet', amount: 3000, dueDay: 30, active: true, ...changes });
 test('recurring reminders choose first clamped due date on or after start independently of period end', () => {
   assert.equal(c.billDueDate('2027-01-29', 30), '2027-01-30');
@@ -62,7 +62,7 @@ test('version 3 migration preserves rows without guessing definitions, and versi
   const old = { format: 'penceful', version: 3, currency: 'GBP', months: [c.newMonth('2027-01')] };
   old.months[0].regular.push({ description: 'Synthetic bill', amount: 100, date: '', paid: true });
   const upgraded = c.parseBudget(JSON.stringify(old));
-  assert.equal(upgraded.version, 5);
+  assert.equal(upgraded.version, 6);
   assert.equal(upgraded.regularBills.length, 0);
   assert.equal(JSON.stringify(upgraded.months), JSON.stringify(old.months));
   c.makeRecurringBill(upgraded, upgraded.months[0], 0);

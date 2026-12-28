@@ -41,8 +41,8 @@ function renderBudget(text, today, onChange, onError) {
   const historyCaption = el('summary'), historyContent = el('div'); historyDetails.append(historyCaption, historyContent);
   let historyLimit = 20, historyKey;
   const localTime = value => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
-  const historyLabels = { regularBill: 'bill definition', month: 'period', regular: 'regular payment', weekly: 'weekly budget', saved: 'savings entry', borrowed: 'borrowing entry' };
-  const fieldLabels = { description: 'Description', amount: 'Amount', balance: 'Balance', weeklyAmount: 'Weekly amount', date: 'Due date', dueDay: 'Due day', paid: 'Paid', active: 'Active', nextPaymentDate: 'Next payment due', startDate: 'Period starts', endDate: 'Next payday' };
+  const historyLabels = { document: 'year file', regularBill: 'bill definition', month: 'period', regular: 'regular payment', weekly: 'weekly budget', saved: 'savings entry', borrowed: 'borrowing entry' };
+  const fieldLabels = { year: 'Year', description: 'Description', amount: 'Amount', balance: 'Balance', weeklyAmount: 'Weekly amount', date: 'Due date', dueDay: 'Due day', paid: 'Paid', active: 'Active', nextPaymentDate: 'Next payment due', startDate: 'Period starts', endDate: 'Next payday' };
   function historyValue(key, value) {
     if (['amount', 'balance', 'weeklyAmount'].includes(key)) return money(value);
     if (typeof value === 'boolean') return value ? 'Yes' : 'No';
@@ -57,16 +57,16 @@ function renderBudget(text, today, onChange, onError) {
     historyDetails.hidden = !audit;
     if (!audit) return;
     historyCaption.textContent = 'History (' + audit.events.length + ')'; historyContent.replaceChildren();
-    historyContent.append(el('p', (audit.origin === 'existing' ? 'History starts ' : 'Created ') + localTime(audit.startedAt) + (audit.origin === 'existing' ? '; earlier changes were not recorded. ' : '. ') + 'Previous values, including removed entries, stay in the saved file. Updates are recorded in this tab until you save.', 'fine'));
+    historyContent.append(el('p', (audit.origin === 'existing' ? 'History starts ' : 'Created ') + localTime(audit.startedAt) + (audit.origin === 'existing' ? '; earlier changes were not recorded. ' : '. ') + (budget.source ? 'Opening source: ' + budget.source.fileName + '; keep it for earlier history. ' : '') + 'Previous values, including removed entries, stay in the saved file. Updates are recorded in this tab until you save.', 'fine'));
     const list = el('ol');
     for (const event of audit.events.slice(-historyLimit).reverse()) {
       const item = el('li'), details = el('details');
       details.append(el('summary', localTime(event.timestamp) + ' · ' + event.changes.length + (event.changes.length === 1 ? ' change' : ' changes')));
       for (const change of event.changes) {
         const data = change.after || change.before;
-        const name = data.description || (change.month ? label(change.month) : 'Unnamed bill');
+        const name = change.target === 'document' ? String(data.year) : data.description || (change.month ? label(change.month) : 'Unnamed bill');
         const action = !change.before ? 'Added' : !change.after ? 'Removed' : change.target === 'regular' && change.before.paid !== change.after.paid ? (change.after.paid ? 'Marked paid' : 'Marked unpaid') : 'Updated';
-        details.append(el('p', action + ' ' + historyLabels[change.target] + ': ' + name));
+        details.append(el('p', action + ' ' + historyLabels[change.target] + ': ' + name + (change.month && change.target !== 'month' ? ' · ' + label(change.month) : '')));
         for (const field of Object.keys(fieldLabels)) {
           const old = change.before && change.before[field], next = change.after && change.after[field];
           if (old === undefined && next === undefined || change.before && change.after && old === next) continue;
@@ -84,12 +84,16 @@ function renderBudget(text, today, onChange, onError) {
   nav.append(button('Previous', () => { displayedMonth = shiftMonth(displayedMonth, -1); refresh(); }));
   const picker = el('input'); picker.type = 'month'; picker.value = displayedMonth; picker.setAttribute('aria-label', 'Budget month');
   picker.onchange = () => { try { displayedMonth = monthKey(picker.value); refresh(); } catch (error) { onError(error.message); } };
-  nav.append(picker, button('Next', () => { displayedMonth = shiftMonth(displayedMonth, 1); refresh(); }), button('Current period', () => { displayedMonth = selectMonth(budget, today); refresh(); }));
+  nav.append(picker, button('Next', () => { displayedMonth = shiftMonth(displayedMonth, 1); refresh(); }), button(budget.year !== null && Number(suggestedMonth(today).slice(0, 4)) !== budget.year ? 'Latest saved period' : 'Current period', () => { displayedMonth = selectMonth(budget, today); refresh(); }));
   root.append(el('h2', label(displayedMonth)));
   const period = el('details', undefined, 'period-controls');
   period.append(el('summary', 'Period'), nav);
-  if (value.version < 5) root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
+  if (value.version < 6) root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
   let month = budget.months.find(m => m.month === displayedMonth);
+  if (!month && budget.year !== null && Number(displayedMonth.slice(0, 4)) !== budget.year) {
+    root.append(auditSummary, period, el('p', 'This month belongs in another yearly file. Use File to open it or start the next year.'), historyDetails);
+    return;
+  }
   if (!month) {
     root.append(auditSummary, period, el('p', 'No entry for this month.'), historyDetails);
     root.append(button('Create this month', () => change(copy => {
@@ -98,7 +102,7 @@ function renderBudget(text, today, onChange, onError) {
       const following = copy.months.find(m => m.month === shiftMonth(displayedMonth, 1));
       if (previous) next.startDate = previous.endDate;
       if (following) next.endDate = following.startDate;
-      populateRegularBills(next, copy.regularBills);
+      populateRegularBills(next, copy.regularBills); populateOutstanding(next, copy.months);
       copy.months.push(next); copy.months.sort((a, b) => a.month.localeCompare(b.month));
     })));
     return;
@@ -215,7 +219,7 @@ function renderBudget(text, today, onChange, onError) {
     label.append(input, description, amount, date, reminder); item.append(label);
     input.onchange = () => {
       const nextPaid = input.checked;
-      updateMonth(m => { m.regular[index].paid = nextPaid; });
+      change(copy => setRegularPaid(copy, displayedMonth, index, nextPaid), false);
       input.checked = month.regular[index].paid;
       if (input.checked !== nextPaid) return;
       // Move focus to a visible control when the checked row leaves this list.
@@ -238,12 +242,12 @@ function renderBudget(text, today, onChange, onError) {
         nodes.item.hidden = kind === 'paid' ? !row.paid : row.paid;
         nodes.input.checked = row.paid;
         const description = row.description || 'Unnamed bill';
-        nodes.description.textContent = description;
+        nodes.description.textContent = description + (row.carryFrom ? ' · Outstanding from ' + label(row.carryFrom.month) : '');
         nodes.amount.textContent = money(row.amount);
         nodes.date.textContent = row.date ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(row.date + 'T12:00:00Z')) : 'No due date';
         nodes.reminder.textContent = row.paid ? '' : paymentReminder(row.date, today);
         nodes.reminder.hidden = !nodes.reminder.textContent;
-        nodes.input.setAttribute('aria-label', (kind === 'paid' ? 'Mark unpaid: ' : 'Mark paid: ') + description + ', ' + money(row.amount) + ', bill ' + (index + 1));
+        nodes.input.setAttribute('aria-label', (kind === 'paid' ? 'Mark unpaid: ' : 'Mark paid: ') + nodes.description.textContent + ', ' + money(row.amount) + ', bill ' + (index + 1));
       }
       if (regularPaidInputs[index]) regularPaidInputs[index].checked = row.paid;
     });
@@ -309,13 +313,14 @@ function renderBudget(text, today, onChange, onError) {
         const output = el('output', money(totals.weeklyRows[index])); output.setAttribute('aria-label', heading + ' row ' + (index + 1) + ': Reserved until payday');
         td.append(el('span', 'Reserved until payday', 'entry-label'), output); tr.append(td); weeklyOutputs.push(output);
       }
-      if (kind === 'regular') cellInput('Paid', 'checkbox', row.paid, input => update('paid', input.checked));
+      if (kind === 'regular') cellInput('Paid', 'checkbox', row.paid, input => change(copy => setRegularPaid(copy, displayedMonth, index, input.checked), false));
       const remove = el('td', undefined, 'entry-actions'); remove.setAttribute('role', 'cell'); const removeButton = button('Remove', () => {
         if (window.confirm('Remove this ' + heading.toLowerCase() + ' row?')) updateMonth(m => { m[kind].splice(index, 1); }, true);
       });
       removeButton.setAttribute('aria-label', 'Remove ' + heading + ' row ' + (index + 1)); remove.append(removeButton);
       if (kind === 'regular') {
-        if (row.billId) remove.append(el('span', 'Recurring', 'fine'));
+        if (row.carryFrom) remove.append(el('span', 'Outstanding from ' + label(row.carryFrom.month), 'fine'));
+        else if (row.billId) remove.append(el('span', 'Recurring', 'fine'));
         else remove.append(button('Make recurring', () => {
           if (window.confirm('Create a reusable bill from this entry? Its existing date, amount and paid status will stay unchanged.')) {
             expandedEntrySections.add('definitions');

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const c = vm.createContext({ TextEncoder,});
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8'), c);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/yearly.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8'), c);
 const at = '2027-01-10T12:00:00.000Z';
 function source() {
   const b = c.newBudget('2027-01-10');
@@ -15,7 +15,7 @@ test('first edit records an honest baseline, stable identities and before/after 
   const original = source();
   const result = c.recordBudgetChange(original, b => { b.months[0].balance = 10000; }, at, 'synthetic-document');
   const b = c.parseBudget(result);
-  assert.equal(b.version, 5);
+  assert.equal(b.version, 6);
   assert.equal(b.audit.startedAt, at);
   assert.equal(b.audit.lastUpdatedAt, at);
   assert.equal(b.audit.origin, 'existing');
@@ -89,7 +89,7 @@ test('raw JSON can add a new row without choosing an identity and reordered keys
   const b = c.parseBudget(result);
   assert.ok(b.months[0].saved[0].entryId);
   assert.equal(b.audit.events.length, 2);
-  const reordered = JSON.stringify({ months: b.months, audit: b.audit, regularBills: b.regularBills, currency: b.currency, version: b.version, format: b.format });
+  const reordered = JSON.stringify({ months: b.months, audit: b.audit, regularBills: b.regularBills, currency: b.currency, year: b.year, source: b.source, version: b.version, format: b.format });
   assert.equal(c.applyBudgetJSON(result, reordered, at), result);
 });
 test('history must reconstruct current contents and retain valid deleted values', () => {

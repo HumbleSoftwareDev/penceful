@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="style.css">
   <script src="document.js" defer></script>
   <script src="budget.js" defer></script>
+  <script src="yearly.js" defer></script>
   <script src="audit.js" defer></script>
   <script src="budget-ui.js" defer></script>
   <script src="app.js" defer></script>
@@ -27,6 +28,11 @@
         <div id="file-save" hidden>
           <div class="save-bar"><div class="filename"><label for="filename">Save as</label><input id="filename" value="budget.json" maxlength="100" autocomplete="off" spellcheck="false"></div><button id="save" class="primary">Save JSON copy</button><button id="confirmed" class="quiet" hidden>Saved copy checked</button></div>
         </div>
+        <div id="year-actions" hidden>
+          <p id="year-hint" class="fine"></p>
+          <label for="year-choice">Year</label><input id="year-choice" type="number" min="1900" max="9999" step="1">
+          <div class="actions"><button id="year-copy">Create yearly copy</button><button id="year-next">Start next year</button></div>
+        </div>
       </div>
     </details>
   </header>
@@ -34,6 +40,12 @@
     <section class="workspace" aria-label="Budget workspace">
       <p id="status" role="status" aria-live="polite"></p>
       <p id="empty">Choose File to open or create a budget.</p>
+      <section id="year-review" aria-labelledby="year-review-title" hidden>
+        <h2 id="year-review-title" tabindex="-1">Review yearly file</h2>
+        <p id="year-review-summary" class="year-review-summary"></p>
+        <label id="year-balance-label" for="year-balance">Opening current account balance (£)<input id="year-balance" type="text" inputmode="decimal" autocomplete="off"></label>
+        <div class="actions"><button id="year-accept" class="primary">Create reviewed file</button><button id="year-cancel">Cancel</button></div>
+      </section>
       <div id="document" hidden>
         <p id="budget-error" role="alert" hidden></p>
         <section id="budget" aria-label="Monthly budget" hidden></section>

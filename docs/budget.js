@@ -44,7 +44,7 @@ function suggestedMonth(today) {
   dateNumber(today); const key = today.slice(0, 7);
   return today >= lastWeekday(key) ? shiftMonth(key, 1) : key;
 }
-function newBudget(today) { return { format: 'penceful', version: 5, currency: 'GBP', regularBills: [], audit: null, months: [newMonth(suggestedMonth(today))] }; }
+function newBudget(today) { return { format: 'penceful', version: 6, currency: 'GBP', year: Number(suggestedMonth(today).slice(0, 4)), source: null, regularBills: [], audit: null, months: [newMonth(suggestedMonth(today))] }; }
 function rejectDuplicateKeys(text) {
   // JSON.parse has already checked grammar. Scan string tokens and container
   // boundaries to detect duplicate keys that parsing would silently discard.
@@ -69,8 +69,8 @@ function rejectDuplicateKeys(text) {
 function parseBudget(text) {
   const budget = JSON.parse(text);
   rejectDuplicateKeys(text);
-  exactKeys(budget, budget && budget.version === 5 ? ['format', 'version', 'currency', 'regularBills', 'audit', 'months'] : budget && budget.version === 4 ? ['format', 'version', 'currency', 'regularBills', 'months'] : ['format', 'version', 'currency', 'months']);
-  if (budget.format !== 'penceful' || ![1, 2, 3, 4, 5].includes(budget.version) || budget.currency !== 'GBP' || !Array.isArray(budget.months) || budget.months.length > 1200) throw new Error('Unsupported Penceful budget format or version.');
+  exactKeys(budget, budget && budget.version === 6 ? ['format', 'version', 'currency', 'year', 'source', 'regularBills', 'audit', 'months'] : budget && budget.version === 5 ? ['format', 'version', 'currency', 'regularBills', 'audit', 'months'] : budget && budget.version === 4 ? ['format', 'version', 'currency', 'regularBills', 'months'] : ['format', 'version', 'currency', 'months']);
+  if (budget.format !== 'penceful' || ![1, 2, 3, 4, 5, 6].includes(budget.version) || budget.currency !== 'GBP' || !Array.isArray(budget.months) || budget.months.length > 1200) throw new Error('Unsupported Penceful budget format or version.');
   if (budget.version < 4) budget.regularBills = [];
   if (!Array.isArray(budget.regularBills) || budget.regularBills.length > 1000) throw new Error('Too many regular bill definitions.');
   const billIds = new Set();
@@ -79,6 +79,8 @@ function parseBudget(text) {
     if (billIds.has(bill.id)) throw new Error('Regular bill identities must be unique.');
     billIds.add(bill.id);
   }
+  if (budget.version < 6) { budget.year = null; budget.source = null; }
+  validateYearMetadata(budget);
   const seen = new Set();
   for (const m of budget.months) {
     const keys = ['month', 'startDate', 'endDate', 'balance', 'regular', 'saved', 'borrowed'];
@@ -88,12 +90,13 @@ function parseBudget(text) {
     if (seen.has(m.month)) throw new Error('Each month must appear only once.'); seen.add(m.month);
     if (dateNumber(m.startDate) >= dateNumber(m.endDate)) throw new Error('Next payday must be after the period start.');
     pennies(m.balance, true);
-    const monthBillIds = new Set();
+    const monthBillIds = new Set(), outstandingIds = new Set();
     for (const kind of ['regular', 'saved', 'borrowed', 'weekly']) {
       if (!Array.isArray(m[kind]) || m[kind].length > 1000) throw new Error('Too many rows in this month.');
       for (const row of m[kind]) {
-        const hasEntryId = budget.version === 5 && Object.hasOwn(row || {}, 'entryId');
+        const hasEntryId = budget.version >= 5 && Object.hasOwn(row || {}, 'entryId');
         const rowKeys = kind === 'regular' ? (budget.version >= 4 && Object.hasOwn(row || {}, 'billId') ? ['description', 'date', 'amount', 'paid', 'billId'] : ['description', 'date', 'amount', 'paid']) : kind === 'weekly' ? (budget.version >= 3 ? ['description', 'weeklyAmount', 'nextPaymentDate'] : ['description', 'weeklyAmount']) : ['description', 'amount'];
+        if (kind === 'regular' && budget.version === 6 && Object.hasOwn(row || {}, 'carryFrom')) rowKeys.push('carryFrom');
         exactKeys(row, hasEntryId ? rowKeys.concat('entryId') : rowKeys);
         if (typeof row.description !== 'string' || row.description.length > 300) throw new Error('Descriptions must be text up to 300 characters.');
         pennies(kind === 'weekly' ? row.weeklyAmount : row.amount);
@@ -102,6 +105,12 @@ function parseBudget(text) {
           if (row.nextPaymentDate !== '') dateNumber(row.nextPaymentDate);
         }
         if (kind === 'regular') {
+          if (Object.hasOwn(row, 'carryFrom')) {
+            validateCarryFrom(row.carryFrom, m.month);
+            const id = carryIdentity(row.carryFrom);
+            if (row.billId || outstandingIds.has(id)) throw new Error('Outstanding payments must be separate and cannot be duplicated.');
+            outstandingIds.add(id);
+          }
           if (Object.hasOwn(row, 'billId')) {
             if (!billIds.has(row.billId) || monthBillIds.has(row.billId)) throw new Error('Each recurring bill must reference a definition and appear at most once per month.');
             monthBillIds.add(row.billId);
@@ -116,7 +125,7 @@ function parseBudget(text) {
   const periods = budget.months.slice().sort((a, b) => a.startDate.localeCompare(b.startDate));
   for (let i = 1; i < periods.length; i++) if (periods[i].startDate < periods[i - 1].endDate) throw new Error('Budget periods overlap; check their payday dates.');
   if (budget.version < 5) budget.audit = null;
-  budget.version = 5;
+  budget.version = 6;
   validateBudgetAudit(budget);
   return budget;
 }
@@ -124,7 +133,10 @@ function selectMonth(budget, today) {
   dateNumber(today);
   const matches = budget.months.filter(m => m.startDate <= today && today < m.endDate);
   if (matches.length > 1) throw new Error('Budget periods overlap today; check their payday dates.');
-  return matches.length ? matches[0].month : suggestedMonth(today);
+  if (matches.length) return matches[0].month;
+  const suggested = suggestedMonth(today);
+  if (budget.year !== null && budget.year !== undefined && Number(suggested.slice(0, 4)) !== budget.year) return budget.months.map(month => month.month).sort().at(-1) || budget.year + '-01';
+  return suggested;
 }
 function budgetTotals(m, today) {
   const sum = rows => rows.reduce((total, row) => addPennies(total, row.amount), 0);
@@ -187,7 +199,7 @@ function populateRegularBills(month, bills) {
 }
 function makeRecurringBill(budget, month, index) {
   const row = month.regular[index];
-  if (!row || row.billId) throw new Error('This entry is already linked or no longer exists.');
+  if (!row || row.billId || row.carryFrom) throw new Error('This entry is already linked or no longer exists.');
   const bill = addRegularBill(budget, { description: row.description, amount: row.amount, dueDay: row.date ? Number(row.date.slice(-2)) : null });
   row.billId = bill.id;
 }

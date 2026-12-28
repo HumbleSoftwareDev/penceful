@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const c = vm.createContext({ TextEncoder,});
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8'), c);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/yearly.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8'), c);
 test('remaining excludes paid bills and reserves savings net of borrowing', () => {
   const m = c.newMonth('2027-01');
   m.balance = 150000;
@@ -66,10 +66,10 @@ test('ambiguous duplicate fields and overlapping periods are rejected before edi
   assert.throws(() => c.parseBudget(JSON.stringify(b)), /overlap/);
 });
 test('version 1 budgets gain empty weekly lists without changing existing entries or original text', () => {
-  const old = c.newBudget('2027-01-10'); old.version = 1; delete old.regularBills; delete old.audit; delete old.months[0].weekly;
+  const old = c.newBudget('2027-01-10'); old.version = 1; delete old.regularBills; delete old.audit; delete old.year; delete old.source; delete old.months[0].weekly;
   old.months[0].regular.push({ description: 'Synthetic commitment', date: '', amount: 1234, paid: true });
   const original = JSON.stringify(old), upgraded = c.parseBudget(original);
-  assert.equal(upgraded.version, 5);
+  assert.equal(upgraded.version, 6);
   assert.equal(upgraded.months[0].weekly.length, 0);
   assert.equal(upgraded.months[0].regular[0].amount, 1234);
   assert.equal(upgraded.months[0].regular[0].paid, true);
@@ -132,10 +132,10 @@ test('dated schedules use calendar weeks across leap day and skip dates before t
   assert.equal(c.budgetTotals(m, '2028-03-10').weeklyReserve, 2000);
 });
 test('version 2 weekly rows migrate with blank dates and version 3 validates and round trips dates', () => {
-  const old = c.newBudget('2027-01-10'); old.version = 2; delete old.regularBills; delete old.audit;
+  const old = c.newBudget('2027-01-10'); old.version = 2; delete old.regularBills; delete old.audit; delete old.year; delete old.source;
   old.months[0].weekly = [{ description: 'Synthetic weekly item', weeklyAmount: 7000 }];
   const original = JSON.stringify(old), migrated = c.parseBudget(original);
-  assert.equal(migrated.version, 5);
+  assert.equal(migrated.version, 6);
   assert.equal(migrated.months[0].weekly[0].nextPaymentDate, '');
   assert.equal(c.budgetTotals(migrated.months[0], '2027-01-10').weeklyReserve, 21000);
   migrated.months[0].weekly[0].nextPaymentDate = '2027-01-18';
@@ -149,11 +149,11 @@ test('version 2 weekly rows migrate with blank dates and version 3 validates and
 });
 
 test('version 3 requires date fields and older versions cannot smuggle them in', () => {
-  const b = c.newBudget('2027-01-10'); b.version = 3; delete b.regularBills; delete b.audit;
+  const b = c.newBudget('2027-01-10'); b.version = 3; delete b.regularBills; delete b.audit; delete b.year; delete b.source;
   b.months[0].weekly = [{ description: 'Synthetic weekly item', weeklyAmount: 100 }];
   assert.throws(() => c.parseBudget(JSON.stringify(b)));
   b.months[0].weekly[0].nextPaymentDate = '';
-  assert.equal(c.parseBudget(JSON.stringify(b)).version, 5);
+  assert.equal(c.parseBudget(JSON.stringify(b)).version, 6);
   b.version = 2;
   assert.throws(() => c.parseBudget(JSON.stringify(b)));
 });

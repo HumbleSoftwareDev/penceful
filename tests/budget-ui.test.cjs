@@ -14,7 +14,7 @@ class Element {
 function setup(customize = () => {}) {
   const root = new Element('section');
   const context = vm.createContext({ TextEncoder, document: { getElementById: () => root, createElement: tag => new Element(tag) }, window: { confirm: () => true } });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/budget-ui.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/yearly.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/budget-ui.js'), 'utf8'), context);
   let today = '2027-01-10';
   let value = context.newBudget(today); value.months[0].regular.push({ date: '', description: 'Synthetic bill', amount: 1000, paid: false });
   customize(value);
@@ -301,7 +301,7 @@ test('history displays safe before/after details and navigation or clock refresh
   const ui = setup();
   const tick = ui.all().find(node => node.id === 'payment-unpaid-0'); tick.checked = true; tick.onchange();
   assert.equal(ui.value().audit.events.length, 1);
-  assert.ok(ui.all().some(node => node.textContent === 'Marked paid regular payment: Synthetic bill'));
+  assert.ok(ui.all().some(node => node.textContent === 'Marked paid regular payment: Synthetic bill · January 2027'));
   const history = ui.all().find(node => node.className === 'budget-history');
   assert.equal(history.hidden, false);
   const before = JSON.stringify(ui.value());
@@ -309,4 +309,14 @@ test('history displays safe before/after details and navigation or clock refresh
   ui.all().find(node => node.id === 'budget-tab-entries').onclick();
   ui.all().find(node => node.textContent === 'Next').onclick();
   assert.equal(JSON.stringify(ui.value()), before);
+});
+test('annual navigation never creates a month in another year', () => {
+  const ui = setup();
+  const picker = ui.all().find(node => node.attributes['aria-label'] === 'Budget month'); picker.value = '2027-12'; picker.onchange();
+  ui.all().find(node => node.textContent === 'Create this month').onclick();
+  const before = JSON.stringify(ui.value());
+  ui.all().find(node => node.textContent === 'Next').onclick();
+  assert.equal(JSON.stringify(ui.value()), before);
+  assert.ok(!ui.all().some(node => node.textContent === 'Create this month'));
+  assert.ok(ui.all().some(node => node.textContent.includes('another yearly file')));
 });

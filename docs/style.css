@@ -260,3 +260,9 @@ input::-webkit-date-and-time-value { min-width: 0; text-align: left; }
 .budget-history summary { min-height: 44px; padding-block: .6rem; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
 .budget-history ol { padding-left: 1.3rem; }
 .budget-history p { overflow-wrap: anywhere; }
+
+#year-actions { margin-top: .75rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+#year-choice { width: 7rem; margin: .35rem; }
+.year-review-summary { white-space: pre-line; overflow-wrap: anywhere; }
+#year-balance-label { display: grid; gap: .35rem; margin-block: .75rem; }
+#year-balance { width: min(100%, 16rem); }
