@@ -14,7 +14,7 @@ function validate(redrawBudget = true) {
     const value = JSON.parse($('editor').value);
     if (value && value.format === 'penceful') parseBudget($('editor').value);
     if (redrawBudget && typeof renderBudget === 'function') renderBudget($('editor').value, todayISO, (text, redraw) => {
-      $('editor').value = text; validate(redraw); status('Budget changed. Save a JSON copy to keep your changes.');
+      $('editor').value = text; validate(redraw); status('');
     }, message => { budgetError = true; $('save').disabled = true; $('budget-error').textContent = message + ' Correct the field before saving.'; $('budget-error').hidden = false; });
     $('validation').dataset.error = 'false'; $('save').disabled = busy;
   }
@@ -28,7 +28,7 @@ function replace(text, name, isNew) {
   validate();
 }
 function mayReplace() { return !dirty || window.confirm('Replace the unsaved changes in this tab? Save a JSON copy first if you want to keep them.'); }
-$('new').onclick = () => { if (!busy && mayReplace()) { replace(JSON.stringify(newBudget(todayISO()), null, 2) + '\n', 'budget.json', true); status('New budget ready. Check the payday dates, then add your entries.'); } };
+$('new').onclick = () => { if (!busy && mayReplace()) { replace(JSON.stringify(newBudget(todayISO()), null, 2) + '\n', 'budget.json', true); status(''); } };
 $('open').onclick = () => { if (!busy) $('file').click(); };
 $('file').onchange = async () => {
   const file = $('file').files[0];
@@ -39,7 +39,7 @@ $('file').onchange = async () => {
     if (!file.name.toLowerCase().endsWith('.json')) throw new Error('Choose a .json file.');
     const text = await file.text(); inspectDocument(text);
     const value = JSON.parse(text); if (value && value.format === 'penceful') parseBudget(text);
-    if (mayReplace()) { replace(text, file.name, false); status('Opened locally. The original file is unchanged.'); }
+    if (mayReplace()) { replace(text, file.name, false); status(''); }
   } catch (error) { status(error.message + ' Your current document is unchanged.', true); }
   finally { busy = false; $('open').disabled = false; $('new').disabled = false; $('editor').readOnly = false; $('file').value = ''; updateSaveButton(); }
 };
@@ -61,13 +61,13 @@ $('save').onclick = async () => {
       document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
     pendingCopy = text; $('confirmed').hidden = false;
-    status('Copy handed to your device. Check it in Files, then confirm below. This tab cannot verify a saved file.');
+    status('Check the saved copy in Files, then confirm.');
   } catch (error) { status(error.name === 'AbortError' ? 'Save cancelled. Your document is still here.' : 'Could not prepare the copy: ' + error.message, error.name !== 'AbortError'); }
   finally { busy = false; updateSaveButton(); }
 };
 $('confirmed').onclick = () => {
   if (pendingCopy === null) return;
-  baseline = pendingCopy; validate(); status('Saved copy confirmed by you. Keep a previous version as a backup.');
+  baseline = pendingCopy; validate(); status('Saved copy confirmed.');
 };
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
 function refreshDateCalculations() { if (typeof refreshBudgetClock === 'function') refreshBudgetClock(); }

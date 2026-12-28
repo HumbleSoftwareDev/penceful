@@ -9,6 +9,7 @@ Read `SPEC.md` and its living TODO list. Inspect existing repository instruction
 - Develop on Mac using Codex in VS Code. The user can run manual tests on physical iPhone and iPad; provide concise reproducible steps and request results.
 - Current runtime/distribution: static GitHub Pages, vanilla HTML/CSS/JavaScript. User explicitly chose local JSON files with manual open/save over browser storage. iCloud Drive may hold manually saved files; automatic iCloud persistence is no longer required. No third-party runtime or backend.
 - Prefer a native Apple visual style with system fonts, accessible controls and responsive layouts; avoid UI libraries unless justified.
+- This is a personal tool: use compact controls and practical labels. No marketing copy, hero sections, promotional footer or decorative whitespace. Keep help brief/contextual and retain necessary error/unsaved-data feedback.
 - No preferred test framework: use Node's built-in test runner if available and suitable; do not install dependencies without approval.
 
 - A home-screen Apple Shortcut and one-off setup per device are acceptable; minimise everyday friction.

@@ -22,6 +22,7 @@ The user chose a static GitHub Pages site with **local JSON files and manual ope
 
 - iPhone and iPad are primary targets; Mac is desirable but secondary. Develop in VS Code on Mac; user can run physical-device tests.
 - Native Apple visual style: system fonts, accessible controls, responsive layouts, text scaling, light/dark appearance and adequate touch targets. Avoid UI libraries.
+- Personal-tool interface: compact, functional layout with no marketing copy, hero, promotional footer or decorative empty state. Open/New/Save and budget inputs take priority. Keep routine help terse; retain actionable errors, unsaved-state warnings and saved-copy confirmation.
 - A home-screen Shortcut and one-off setup are acceptable; minimise everyday friction.
 - Assume one editing device at a time. Each tab is an independent working copy; users must choose and transfer the latest saved file themselves.
 - Use ordinary, portable, human-readable JSON. Keep real financial files outside the repository. Use synthetic data in tests, logs and examples.
@@ -53,7 +54,7 @@ User reported Mac/phone foundation testing worked and cursory local testing of t
 - Daily amount = available / remaining days; weekly rate = available × 7 / remaining days. Round each display independently to nearest penny; preserve negative totals, show warnings for negative available/reserve. Weekly rate is an extrapolation, not an additional pot.
 - Users update the bank balance manually. Ticking Paid removes the outgoing reserve; it does not alter the bank balance. Once the balance falls by the bill amount and it is marked paid, available stays unchanged.
 
-Implementation conventions disclosed for review: month labels use the **ending payday** (January spans the previous payday through the day before January's payday). Open the saved period containing today's local date; if absent, show the suggested current period and offer creation. Suggested payday dates are the last weekday, **not a bank-holiday calendar**; dates are editable and the UI asks users to check holidays/employer dates. Adjacent existing period boundaries are reused when creating a month. These conventions can be adjusted without changing the manual local-file architecture.
+Implementation conventions disclosed for review: month labels use the **ending payday** (January spans the previous payday through the day before January's payday). Open the saved period containing today's local date; if absent, show the suggested current period and offer creation. Suggested payday dates are the last weekday, **not a bank-holiday calendar**; dates are editable and README.md explains checking holidays/employer dates. Adjacent existing period boundaries are reused when creating a month. These conventions can be adjusted without changing the manual local-file architecture.
 
 Only spreadsheet structure and user-supplied formulas were used. Personal descriptions and financial values from the screenshot are not stored in the repository or fixtures.
 
@@ -97,6 +98,8 @@ Data design candidates include integer minor currency units, explicit currency, 
 - [x] Add Weekly budgets with description, weekly amount, reserved-until-payday and total reserve. Whole weeks round up per user confirmation (2026-12-28); deduct from available, no Paid flag. Responsive labelled cards retained; zero-focus works for weekly amounts.
 - [x] Test whole-week boundaries, combined reserves, unsafe amounts, version-1 migration/round-trip, weekly row add/edit/remove and clock refresh without changing inputs. Full suite 26 tests passes; site JavaScript syntax and diff checks pass.
 - [ ] Verify weekly section/labels on phone/tablet, older-file edits/save/reopen and date/week transitions with synthetic data. Avoid duplicate regular entries; no automatic move between sections.
+- [x] Remove promotional copy/hero/footer/decorative empty state and unused styles at user's request (2026-12-28). Compact full-width layout, top-level file/save controls, shorter routine copy and collapsed JSON validation. Retain errors/unsaved state/save confirmation and 44px touch targets. Full suite 26 tests passes; JavaScript syntax/diff and static HTML control-ID checks pass.
+- [ ] Visually check compact layout on Mac/iPhone/iPad, especially top file/save controls and responsive rows; renderer/device verification still pending.
 - [x] Weekly-budget compatibility groundwork: version 2 schema adds per-month weekly rows (description/weeklyAmount in pennies); version 1 files validate and gain empty lists in memory while retaining existing entries. Editing uses the validated/migrated copy; opening/saving an unedited file preserves its original text. Initial compatibility tests passed; full feature is now implemented with the confirmed whole-week rule.
 - [ ] Verify new budget controls on Mac/iPhone/iPad: fictional example, month navigation, payday edits, saved-file round trip and negative/ended-period displays.
 - [ ] Confirm ending-payday labels and manual bank-holiday date adjustments suit the workflow.

@@ -41,10 +41,10 @@ function renderBudget(text, today, onChange, onError) {
   picker.onchange = () => { try { displayedMonth = monthKey(picker.value); refresh(); } catch (error) { onError(error.message); } };
   nav.append(picker, button('Next', () => { displayedMonth = shiftMonth(displayedMonth, 1); refresh(); }), button('Current period', () => { displayedMonth = selectMonth(budget, today); refresh(); }));
   root.append(nav, el('h2', label(displayedMonth)));
-  if (value.version === 1) root.append(el('p', 'Older budget loaded. Your entries are retained; the next edit will use the updated file format. Keep your original copy.', 'fine'));
+  if (value.version === 1) root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
   let month = budget.months.find(m => m.month === displayedMonth);
   if (!month) {
-    root.append(el('p', 'No entry for this month yet. Create an empty period, then add your balance and commitments.'));
+    root.append(el('p', 'No entry for this month.'));
     root.append(button('Create this month', () => change(copy => {
       const next = newMonth(displayedMonth);
       const previous = copy.months.find(m => m.month === shiftMonth(displayedMonth, -1));
@@ -81,7 +81,7 @@ function renderBudget(text, today, onChange, onError) {
   inputs.append(field('Current account balance (£)', 'text', (month.balance / 100).toFixed(2), amount => updateMonth(m => { m.balance = amount; })),
     field('Period starts (payday)', 'date', month.startDate, date => updateMonth(m => { m.startDate = date; })),
     field('Next payday', 'date', month.endDate, date => updateMonth(m => { m.endDate = date; })));
-  root.append(inputs, el('p', 'Month names refer to the ending payday. Suggested dates are the last weekday; adjust them for bank holidays or your employer’s actual payday. Update the account balance yourself; ticking Paid does not change it.', 'fine'));
+  root.append(inputs);
   const reserve = el('p', 'Unpaid regular expenditure: ' + money(totals.unpaid) + ' · Savings reserved: ' + money(totals.reserve), 'reserve-line');
   root.append(reserve);
   const reserveWarning = el('p', 'Borrowing exceeds recorded savings. The negative reserve is included in the total; check these entries.', 'budget-warning');
@@ -137,7 +137,6 @@ function renderBudget(text, today, onChange, onError) {
       removeButton.setAttribute('aria-label', 'Remove ' + heading + ' row ' + (index + 1)); remove.append(removeButton); tr.append(remove); body.append(tr);
     });
     table.append(thead, body); wrap.append(table); section.append(wrap);
-    if (!month[kind].length) section.append(el('p', 'No entries yet.', 'fine'));
     section.append(button('Add entry', () => updateMonth(m => { m[kind].push(kind === 'regular' ? { date: '', description: '', amount: 0, paid: false } : isWeekly ? { description: '', weeklyAmount: 0 } : { description: '', amount: 0 }); }, true)));
     tableTotals[kind] = el('p', '', 'table-total'); section.append(tableTotals[kind]);
     root.append(section);
@@ -145,15 +144,15 @@ function renderBudget(text, today, onChange, onError) {
   table('regular', 'Regular expenditure'); table('weekly', 'Weekly budgets'); table('saved', 'Money saved'); table('borrowed', 'Money owed to savings');
   refreshNumbers = () => {
     [totals.remaining, totals.perDay, totals.perWeek].forEach((amount, i) => { amounts[i].textContent = money(amount); });
-    daysNode.textContent = today < month.startDate ? totals.days + ' calendar days in this future period.' : totals.days ? totals.days + ' calendar days to payday · today included, payday excluded.' : 'This period has ended. Daily and weekly amounts are not available.';
-    reserve.textContent = 'Unpaid regular expenditure: ' + money(totals.unpaid) + ' · Weekly budgets reserved: ' + money(totals.weeklyReserve) + ' · Savings reserved: ' + money(totals.reserve);
+    daysNode.textContent = today < month.startDate ? totals.days + ' days in period' : totals.days ? totals.days + ' days until payday' : 'Period ended';
+    reserve.textContent = 'Unpaid: ' + money(totals.unpaid) + ' · Weekly: ' + money(totals.weeklyReserve) + ' · Savings: ' + money(totals.reserve);
     reserveWarning.hidden = totals.reserve >= 0; remainingWarning.hidden = totals.remaining >= 0;
     tableTotals.regular.textContent = 'Unpaid total: ' + money(totals.unpaid);
     tableTotals.saved.textContent = 'Total: ' + money(totals.saved);
     tableTotals.borrowed.textContent = 'Total: ' + money(totals.borrowed);
     tableTotals.weekly.textContent = 'Reserved total: ' + money(totals.weeklyReserve);
     weeklyOutputs.forEach((node, index) => { node.textContent = money(totals.weeklyRows[index]); });
-    weeklyExplanation.textContent = totals.weeks + ' whole weeks reserved (remaining days ÷ 7, rounded up). Each item reserves its weekly budget × ' + totals.weeks + '. Do not also enter these items in Regular expenditure.';
+    weeklyExplanation.textContent = totals.weeks + ' weeks reserved (rounded up)';
   };
   refreshNumbers();
   refreshBudgetClock = () => { today = getToday(); totals = budgetTotals(month, today); refreshNumbers(); };

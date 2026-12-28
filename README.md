@@ -2,6 +2,8 @@
 
 Penceful is moving to a small GitHub Pages site with local JSON files. The monthly budget tracks unpaid bills, weekly spending reserves, savings reserved inside the account, and borrowing from those savings to show available money until payday. Open/save one JSON file manually through Files or the browser. Bank imports are not implemented yet.
 
+The interface is a compact personal tool: file actions at the top, budget controls below, and advanced JSON collapsed. Detailed instructions stay here rather than filling the app screen. Check the compact header/save controls on phone/tablet after publication; calculations and file format are unchanged by this layout cleanup.
+
 File contents stay in the browser tab and are not uploaded or stored in a browser database. GitHub receives normal requests for the site files. Save manually before closing. Keep previous file versions; there is no automatic backup, sync or conflict detection. A successful share/download request is not proof the file was saved: inspect it in Files and use the confirmation button. Private/normal browser restrictions can affect share/download. There is a 1 MiB input limit.
 
 ## Local preview

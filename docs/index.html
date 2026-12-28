@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Penceful — your local workspace</title>
+  <title>Penceful</title>
   <link rel="stylesheet" href="style.css">
   <script src="document.js" defer></script>
   <script src="budget.js" defer></script>
@@ -14,39 +14,28 @@
   <script src="app.js" defer></script>
 </head>
 <body>
-  <header class="masthead"><a class="brand" href="./">penceful<span aria-hidden="true">.</span></a><span class="privacy">Your files. Your device.</span></header>
+  <header class="app-header">
+    <h1>Penceful</h1>
+    <div class="actions"><button id="open" class="primary">Open budget</button><button id="new">New budget</button></div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </header>
   <main>
-    <section class="intro">
-      <p class="eyebrow">A little clarity</p>
-      <h1>A place for your<br>money to make sense.</h1>
-      <p class="lede">Your bills and savings, set aside. See what’s available until payday.</p>
-      <div class="actions"><button id="open" class="primary">Open budget</button><button id="new">New budget</button></div>
-      <input id="file" type="file" accept=".json,application/json" hidden>
-      <p class="fine">File contents stay in this browser tab. Opening a file does not upload it. Save before closing—this workspace does not save automatically. The page prepares an offline copy after your first online visit.</p>
-    </section>
-
     <section class="workspace" aria-labelledby="workspace-title">
-      <div class="workspace-heading"><div><p class="eyebrow">Your workspace</p><h2 id="workspace-title">No file open</h2></div><span id="badge" class="badge">Ready when you are</span></div>
-      <div id="empty" class="empty"><span class="file-mark" aria-hidden="true">{ }</span><h3>Your month starts here</h3><p>Open your saved budget, or create a new one.<br>Keep all your months together in one JSON file.</p></div>
+      <div class="workspace-heading"><h2 id="workspace-title">No file open</h2><span id="badge" class="badge">No unsaved changes</span></div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p id="empty">Open or create a budget.</p>
       <div id="document" hidden>
+        <div class="save-bar"><div class="filename"><label for="filename">Save as</label><input id="filename" value="budget.json" maxlength="100" autocomplete="off" spellcheck="false"></div><button id="save" class="primary">Save JSON copy</button><button id="confirmed" class="quiet" hidden>Saved copy checked</button></div>
         <p id="budget-error" role="alert" hidden></p>
         <section id="budget" aria-label="Monthly budget" hidden></section>
-        <details class="raw-json"><summary>View or edit JSON</summary>
+        <details class="raw-json"><summary>JSON</summary>
         <label for="editor">JSON contents</label>
-        <p class="fine">Use the budget controls above for everyday edits. Other JSON files remain editable here; only Penceful budget files have monthly controls.</p>
         <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="validation" aria-label="JSON contents"></textarea>
-        </details>
         <p id="validation" role="status"></p>
-        <div class="save-bar"><div class="filename"><label for="filename">Save as</label><input id="filename" value="budget.json" maxlength="100" autocomplete="off" spellcheck="false"></div><button id="save" class="primary">Save JSON copy</button></div>
-        <p class="fine">On iPhone or iPad, choose Save to Files from the share sheet when available. Otherwise your browser downloads a copy. Check the file in Files before replacing your original.</p>
-        <button id="confirmed" class="quiet" hidden>I’ve checked my saved copy</button>
+        </details>
       </div>
-      <p id="status" role="status" aria-live="polite"></p>
     </section>
-
-    <section class="details" aria-label="How your files work"><div><h3>Local, by choice</h3><p>No accounts or financial uploads. You choose which file to open and where to keep the saved copy.</p></div><div><h3>Move at your pace</h3><p>Use Files or iCloud Drive to move a saved copy between devices. Each tab works independently; there’s no automatic sync.</p></div><div><h3>Keep a safety copy</h3><p>Keep your previous file until you’ve reopened the new copy. Unsaved changes are lost when the tab closes.</p></div></section>
   </main>
-  <footer>Penceful · Made to keep things simple.</footer>
-  <noscript><p class="noscript">Enable JavaScript to open and edit local JSON files.</p></noscript>
+  <noscript><p>Enable JavaScript to use Penceful.</p></noscript>
 </body>
 </html>
