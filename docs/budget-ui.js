@@ -271,8 +271,7 @@ function renderBudget(text, today, onChange, onError) {
   const reserve = el('p', 'Unpaid regular expenditure: ' + money(totals.unpaid) + ' · Savings reserved: ' + money(totals.reserve), 'reserve-line');
   panels.overview.append(reserve, period);
   const reserveWarning = el('p', 'Borrowing exceeds recorded savings. The negative reserve is included in the total; check these entries.', 'budget-warning');
-  const remainingWarning = el('p', 'The current balance does not cover the recorded reserves and unpaid commitments.', 'budget-warning');
-  alerts.append(reserveWarning, remainingWarning);
+  alerts.append(reserveWarning);
   const tableTotals = {};
   const weeklyOutputs = [];
   let weeklyExplanation;
@@ -356,7 +355,7 @@ function renderBudget(text, today, onChange, onError) {
     [totals.remaining, totals.perDay, totals.perWeek].forEach((amount, i) => { amounts[i].textContent = money(amount); });
     daysNode.textContent = today < month.startDate ? totals.days + ' days in period' : totals.days ? totals.days + ' days until payday' : 'Period ended';
     reserve.textContent = 'Unpaid: ' + money(totals.unpaid) + ' · Weekly: ' + money(totals.weeklyReserve) + ' · Savings: ' + money(totals.reserve);
-    reserveWarning.hidden = totals.reserve >= 0; remainingWarning.hidden = totals.remaining >= 0;
+    reserveWarning.hidden = totals.reserve >= 0;
     tableTotals.regular.textContent = 'Unpaid total: ' + money(totals.unpaid);
     tableTotals.saved.textContent = 'Total: ' + money(totals.saved);
     tableTotals.borrowed.textContent = 'Total: ' + money(totals.borrowed);
