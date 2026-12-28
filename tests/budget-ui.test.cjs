@@ -25,7 +25,7 @@ function setup(customize = () => {}) {
   return { root, context, all, errors, value: () => value, setToday: date => { today = date; vm.runInContext('refreshBudgetClock()', context); } };
 }
 test('sequential form changes retain current values and controls while recomputing amounts', () => {
-  const ui = setup(); const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Current account')).children[0];
+  const ui = setup(); const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Account balance')).children[0];
   balance.value = '100.00'; balance.onchange();
   assert.equal(ui.value().months[0].balance, 10000);
   assert.ok(ui.all().includes(balance));
@@ -47,7 +47,7 @@ test('navigating to an absent month does not create it until requested', () => {
   assert.equal(ui.value().months[0].regular[0].description, 'Synthetic bill');
 });
 test('zero balance clears on focus and restores on leaving empty without changing data', () => {
-  const ui = setup(); const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Current account')).children[0];
+  const ui = setup(); const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Account balance')).children[0];
   const before = JSON.stringify(ui.value());
   balance.onfocus(); assert.equal(balance.value, '');
   balance.onchange(); balance.onblur();
@@ -149,7 +149,7 @@ test('spending status precedes tabs while period navigation is collapsed', () =>
   assert.ok(ui.all(period).some(node => node.attributes['aria-label'] === 'Budget month'));
   ui.all().find(node => node.id === 'budget-tab-entries').onclick();
   assert.equal(ui.root.children[summary].hidden, undefined);
-  const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Current account')).children[0];
+  const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Account balance')).children[0];
   balance.value = '100.00'; balance.onchange();
   assert.equal(ui.root.children[summary].children[0].children[1].textContent, '£90.00');
 });

@@ -2,7 +2,7 @@
 
 Penceful is moving to a small GitHub Pages site with local JSON files. The monthly budget tracks unpaid bills, weekly spending reserves, savings reserved inside the account, and borrowing from those savings to show available money until payday. Open/save one JSON file manually through Files or the browser. Bank imports are out of scope; payments are checked manually.
 
-The interface is a compact personal tool: file actions at the top, budget controls below, and advanced JSON collapsed. Detailed instructions stay here rather than filling the app screen. Check the compact header/save controls on phone/tablet after publication; calculations and file format are unchanged by this layout cleanup.
+The interface opens on spending status and a payment checklist. Save is in the header; File holds open/new, filename and year actions. Overview keeps the account balance close to the checklist, with balance/reserves beside it on wide screens. Entries holds Recurring bills and monthly editing sections; History and JSON stay collapsed. Light/dark styling and enlarged-text layouts retain the compact personal-tool workflow. The visual refresh changes no financial calculations or file format.
 
 File contents stay in the browser tab and are not uploaded or stored in a browser database. GitHub receives normal requests for the site files. Save manually before closing. Keep previous file versions; there is no automatic backup, sync or conflict detection. A successful share/download request is not proof the file was saved: inspect it in Files and use the confirmation button. Private/normal browser restrictions can affect share/download. There is a 1 MiB input limit.
 
@@ -65,7 +65,7 @@ Device check with fictional data: add dated/undated bills in Entries, tick one o
 
 ## Reusable regular bills
 
-In Entries, choose Make recurring on one existing regular bill to create its reusable definition and link that entry. The existing amount/date/paid status stays unchanged; other historical rows are not guessed or linked. Do this once per bill you want to recur. Alternatively expand Regular bill definitions and choose Add regular bill; use Add to [month] if it should also appear in the displayed existing month.
+In Entries, choose Make recurring on one existing regular bill to create its reusable definition and link that entry. The existing amount/date/paid status stays unchanged; other historical rows are not guessed or linked. Do this once per bill you want to recur. Alternatively expand Recurring bills and choose Add regular bill; use Add to [month] if it should also appear in the displayed existing month.
 
 Definitions store description, amount, optional due day (1–31) and Active. Creating a new month adds each active bill once as unpaid. Due dates only drive reminders: use the first clamped due day on or after the period start, even if that date lies outside the period. For a 29 January start, due day 30 means 30 January. Every active bill is included once regardless of due day.
 
@@ -96,3 +96,9 @@ File → Start next year also requires a saved/checked source. The review shows 
 Unpaid source-year bills carry as separate outstanding payments, keeping their original amount/due date and origin. They appear alongside new bills and remain reserved until paid; later new months carry them until settled. Ticking/reversing an outstanding item updates its already-created later-month copies within the same file, preserving earlier snapshots and other files. Next-year rollover uses the latest state per origin, so settled debts are not carried again. Normal monthly bills remain separate obligations. Source-file changes are never synchronised automatically.
 
 If the next year's file already exists, open it instead of starting again. The app cannot inspect folders or detect external newer copies; Files/browser controls replacement or numbered duplicates. The original full history and separate yearly files remain your backups/archive responsibility. Use synthetic data to verify cancellation, carried funds/schedules, outstanding payment correction, save/reopen, date boundaries and iPad/iPhone layout before relying on the new workflow.
+
+## Visual layout checks
+
+The refresh was inspected in isolated desktop Firefox renders using fictional data at phone (320/390px), tablet (1024px) and desktop (1440px) widths, including light/dark appearance, editing controls, the File popover and 200% root text. These checks do not verify iOS Safari or native picker/share behaviour.
+
+On iPhone/iPad, verify the spending figures and checklist are easy to reach, the header Save button still opens share/download and saved-copy confirmation, and File opens/closes without obscuring inaccessible controls. Test large text, split screen, dark mode, keyboard/VoiceOver, tick/reversal and balance editing. Refresh the cached release after publication by closing old tabs and reopening online. Keep your JSON file saved separately.

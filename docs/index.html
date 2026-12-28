@@ -17,8 +17,9 @@
 </head>
 <body>
   <header class="app-header">
-    <h1>Penceful</h1>
-    <span id="badge" class="badge" role="status">No file open</span>
+    <div class="app-identity"><h1>Penceful</h1>
+    <span id="badge" class="badge" role="status" data-dirty="false">No file open</span></div>
+    <button id="save" class="primary header-save" aria-label="Save JSON copy" hidden>Save</button>
     <details id="file-menu" class="file-menu">
       <summary>File</summary>
       <div class="file-controls">
@@ -26,7 +27,7 @@
         <div class="actions"><button id="open" class="primary">Open budget</button><button id="new">New budget</button></div>
         <input id="file" type="file" accept=".json,application/json" hidden>
         <div id="file-save" hidden>
-          <div class="save-bar"><div class="filename"><label for="filename">Save as</label><input id="filename" value="budget.json" maxlength="100" autocomplete="off" spellcheck="false"></div><button id="save" class="primary">Save JSON copy</button><button id="confirmed" class="quiet" hidden>Saved copy checked</button></div>
+          <div class="save-bar"><div class="filename"><label for="filename">Save as</label><input id="filename" value="budget.json" maxlength="100" autocomplete="off" spellcheck="false"></div><button id="confirmed" class="quiet" hidden>Saved copy checked</button></div>
         </div>
         <div id="year-actions" hidden>
           <p id="year-hint" class="fine"></p>

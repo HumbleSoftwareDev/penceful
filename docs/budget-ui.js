@@ -36,7 +36,7 @@ function renderBudget(text, today, onChange, onError) {
       if (!redraw) { text = next; budget = checked; month = budget.months.find(m => m.month === displayedMonth); today = getToday(); totals = budgetTotals(month, today); refreshNumbers(); }
     } catch (error) { onError(error.message); }
   }
-  const auditSummary = el('p', '', 'fine');
+  const auditSummary = el('p', '', 'fine budget-updated');
   const historyDetails = el('details', undefined, 'budget-history');
   const historyCaption = el('summary'), historyContent = el('div'); historyDetails.append(historyCaption, historyContent);
   let historyLimit = 20, historyKey;
@@ -53,7 +53,7 @@ function renderBudget(text, today, onChange, onError) {
     const key = audit ? audit.documentId + ':' + audit.events.length + ':' + audit.lastUpdatedAt : 'none';
     if (!force && historyKey === key) return;
     historyKey = key;
-    auditSummary.textContent = audit ? 'Last updated ' + localTime(audit.lastUpdatedAt) : 'Last updated unknown · history starts with your next edit.';
+    auditSummary.textContent = audit ? 'Last updated ' + localTime(audit.lastUpdatedAt) : 'Last update unknown';
     historyDetails.hidden = !audit;
     if (!audit) return;
     historyCaption.textContent = 'History (' + audit.events.length + ')'; historyContent.replaceChildren();
@@ -141,7 +141,9 @@ function renderBudget(text, today, onChange, onError) {
     const card = el('div'); const amountNode = el('strong', money(amount)); amounts.push(amountNode); card.append(el('span', title), amountNode); summary.append(card);
   }
   const daysNode = el('p', '', 'fine');
-  root.append(summary, daysNode, auditSummary, tabs, panels.overview, panels.entries, historyDetails);
+  const meta = el('div', undefined, 'budget-meta'); meta.append(daysNode, auditSummary);
+  const alerts = el('div', undefined, 'budget-alerts');
+  root.append(summary, meta, alerts, tabs, panels.overview, panels.entries, historyDetails);
   function field(title, type, initial, handler, nonnegative = false) {
     const wrapper = el('label', title); const input = el('input'); input.type = type; input.value = initial;
     if (type === 'text') { input.inputMode = 'decimal'; input.autocomplete = 'off'; }
@@ -157,7 +159,7 @@ function renderBudget(text, today, onChange, onError) {
   }
   const updateMonth = (mutate, redraw = false) => change(copy => mutate(copy.months.find(m => m.month === displayedMonth)), redraw);
   const definitions = el('details', undefined, 'bill-definitions');
-  definitions.id = 'regular-bill-definitions'; definitions.append(el('summary', 'Regular bill definitions (' + budget.regularBills.length + ')'));
+  definitions.id = 'regular-bill-definitions'; definitions.append(el('summary', 'Recurring bills (' + budget.regularBills.length + ')'));
   definitions.open = expandedEntrySections.has('definitions');
   definitions.ontoggle = () => { if (definitions.open) expandedEntrySections.add('definitions'); else expandedEntrySections.delete('definitions'); };
   definitions.append(el('p', 'Active bills appear in new months. Description and due-day edits keep existing entries unchanged. Amount changes can also update the current unpaid bill.', 'fine'));
@@ -206,8 +208,9 @@ function renderBudget(text, today, onChange, onError) {
   const emptyPayments = el('p', 'No unpaid regular bills.', 'payments-empty');
   const paymentNodes = [];
   paidDetails.append(paidCaption, paidList);
-  checklist.append(paymentsHeading, unpaidList, emptyPayments, paidDetails);
-  panels.overview.append(checklist);
+  const paymentCount = el('span', '', 'section-count');
+  const checklistHeading = el('div', undefined, 'section-heading'); checklistHeading.append(paymentsHeading, paymentCount);
+  checklist.append(checklistHeading, unpaidList, emptyPayments, paidDetails);
   const regularPaidInputs = [];
   function paymentItem(index, paid) {
     const item = el('li'); const label = el('label', undefined, 'payment-row');
@@ -216,7 +219,10 @@ function renderBudget(text, today, onChange, onError) {
     const amount = el('strong', undefined, 'payment-amount');
     const date = el('span', undefined, 'payment-date');
     const reminder = el('span', undefined, 'payment-reminder');
-    label.append(input, description, amount, date, reminder); item.append(label);
+    const info = el('span', undefined, 'payment-info'); info.append(description, date);
+    const figures = el('span', undefined, 'payment-figures'); figures.append(amount, reminder);
+    const content = el('span', undefined, 'payment-content'); content.append(info, figures);
+    label.append(input, content); item.append(label);
     input.onchange = () => {
       const nextPaid = input.checked;
       change(copy => setRegularPaid(copy, displayedMonth, index, nextPaid), false);
@@ -235,6 +241,8 @@ function renderBudget(text, today, onChange, onError) {
   });
   function refreshPayments() {
     const paidCount = month.regular.filter(row => row.paid).length;
+    paymentCount.textContent = String(month.regular.length - paidCount);
+    paymentCount.setAttribute('aria-label', (month.regular.length - paidCount) + ' unpaid bills');
     emptyPayments.hidden = paidCount !== month.regular.length;
     paidDetails.hidden = paidCount === 0; paidCaption.textContent = 'Paid (' + paidCount + ')';
     month.regular.forEach((row, index) => {
@@ -247,23 +255,24 @@ function renderBudget(text, today, onChange, onError) {
         nodes.date.textContent = row.date ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(row.date + 'T12:00:00Z')) : 'No due date';
         nodes.reminder.textContent = row.paid ? '' : paymentReminder(row.date, today);
         nodes.reminder.hidden = !nodes.reminder.textContent;
+        nodes.reminder.setAttribute('data-state', nodes.reminder.textContent);
         nodes.input.setAttribute('aria-label', (kind === 'paid' ? 'Mark unpaid: ' : 'Mark paid: ') + nodes.description.textContent + ', ' + money(row.amount) + ', bill ' + (index + 1));
       }
       if (regularPaidInputs[index]) regularPaidInputs[index].checked = row.paid;
     });
   }
   const inputs = el('div', undefined, 'period-fields');
-  const balanceFields = el('div', undefined, 'period-fields');
-  balanceFields.append(field('Current account balance (£)', 'text', (month.balance / 100).toFixed(2), amount => updateMonth(m => { m.balance = amount; })));
+  const balanceFields = el('div', undefined, 'period-fields overview-balance');
+  balanceFields.append(field('Account balance (£)', 'text', (month.balance / 100).toFixed(2), amount => updateMonth(m => { m.balance = amount; })));
   inputs.append(field('Period starts (payday)', 'date', month.startDate, date => updateMonth(m => { m.startDate = date; })),
     field('Next payday', 'date', month.endDate, date => updateMonth(m => { m.endDate = date; })));
   period.append(inputs);
-  panels.overview.append(balanceFields);
+  panels.overview.append(balanceFields, checklist);
   const reserve = el('p', 'Unpaid regular expenditure: ' + money(totals.unpaid) + ' · Savings reserved: ' + money(totals.reserve), 'reserve-line');
   panels.overview.append(reserve, period);
   const reserveWarning = el('p', 'Borrowing exceeds recorded savings. The negative reserve is included in the total; check these entries.', 'budget-warning');
   const remainingWarning = el('p', 'The current balance does not cover the recorded reserves and unpaid commitments.', 'budget-warning');
-  root.append(reserveWarning, remainingWarning);
+  alerts.append(reserveWarning, remainingWarning);
   const tableTotals = {};
   const weeklyOutputs = [];
   let weeklyExplanation;
@@ -343,6 +352,7 @@ function renderBudget(text, today, onChange, onError) {
   table('regular', 'Regular expenditure'); table('weekly', 'Weekly budgets'); table('saved', 'Money saved'); table('borrowed', 'Money owed to savings');
   refreshNumbers = () => {
     refreshPayments(); refreshHistory();
+    summary.children[0].setAttribute('data-negative', String(totals.remaining < 0));
     [totals.remaining, totals.perDay, totals.perWeek].forEach((amount, i) => { amounts[i].textContent = money(amount); });
     daysNode.textContent = today < month.startDate ? totals.days + ' days in period' : totals.days ? totals.days + ' days until payday' : 'Period ended';
     reserve.textContent = 'Unpaid: ' + money(totals.unpaid) + ' · Weekly: ' + money(totals.weeklyReserve) + ' · Savings: ' + money(totals.reserve);

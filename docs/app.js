@@ -8,6 +8,7 @@ function validate(redrawBudget = true) {
   if (!opened) return;
   dirty = $('editor').value !== baseline;
   $('badge').textContent = dirty ? 'Unsaved changes' : 'Unchanged';
+  $('badge').dataset.dirty = String(dirty);
   pendingCopy = null; $('confirmed').hidden = true;
   budgetError = false; $('budget-error').hidden = true;
   updateYearControls();
@@ -36,7 +37,7 @@ function replace(text, name, isNew) {
   $('year-review').hidden = true; $('year-choice').value = '';
   const value = JSON.parse(text); acceptedBudgetText = value && value.format === 'penceful' ? text : null;
   $('editor').value = text; $('filename').value = name; $('workspace-title').textContent = name;
-  $('file-save').hidden = false; $('file-menu').open = false;
+  $('file-save').hidden = false; $('save').hidden = false; $('file-menu').open = false;
   $('empty').hidden = true; $('document').hidden = false;
   validate();
 }
@@ -180,3 +181,13 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     });
   }
 }
+
+// File actions form a nonmodal popover; native details retains keyboard semantics.
+document.addEventListener('click', event => {
+  const menu = $('file-menu');
+  if (menu.open && !menu.contains(event.target)) menu.open = false;
+});
+document.addEventListener('keydown', event => {
+  const menu = $('file-menu');
+  if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
+});
