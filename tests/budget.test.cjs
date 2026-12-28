@@ -41,7 +41,7 @@ test('currency parsing uses integer pennies and rejects rounding, exponents and 
 });
 test('suggested dates use last weekday, while explicit dates determine active period', () => {
   assert.equal(c.newMonth('2027-01').endDate, '2027-01-29');
-  const budget = { format: 'penceful', version: 1, currency: 'GBP', months: [c.newMonth('2027-01'), c.newMonth('2027-02')] };
+  const budget = { format: 'penceful', version: 2, currency: 'GBP', months: [c.newMonth('2027-01'), c.newMonth('2027-02')] };
   assert.equal(c.selectMonth(budget, '2027-01-28'), '2027-01');
   assert.equal(c.selectMonth(budget, '2027-01-29'), '2027-02');
 });
@@ -63,4 +63,48 @@ test('ambiguous duplicate fields and overlapping periods are rejected before edi
   assert.throws(() => c.parseBudget(text), /Duplicate/);
   const second = c.newMonth('2027-02'); second.startDate = '2027-01-01'; b.months.push(second);
   assert.throws(() => c.parseBudget(JSON.stringify(b)), /overlap/);
+});
+test('version 1 budgets gain empty weekly lists without changing existing entries or original text', () => {
+  const old = c.newBudget('2027-01-10'); old.version = 1; delete old.months[0].weekly;
+  old.months[0].regular.push({ description: 'Synthetic commitment', date: '', amount: 1234, paid: true });
+  const original = JSON.stringify(old), upgraded = c.parseBudget(original);
+  assert.equal(upgraded.version, 2);
+  assert.equal(upgraded.months[0].weekly.length, 0);
+  assert.equal(upgraded.months[0].regular[0].amount, 1234);
+  assert.equal(upgraded.months[0].regular[0].paid, true);
+  assert.equal(JSON.stringify(old), original);
+  assert.equal(c.parseBudget(JSON.stringify(upgraded)).months[0].weekly.length, 0);
+});
+test('weekly entries require a nonnegative integer weeklyAmount and reject unknown fields', () => {
+  const b = c.newBudget('2027-01-10');
+  b.months[0].weekly = [{ description: 'Synthetic allowance', weeklyAmount: 1234 }];
+  assert.equal(c.parseBudget(JSON.stringify(b)).months[0].weekly[0].weeklyAmount, 1234);
+  for (const weekly of [[{ description: 'Synthetic', weeklyAmount: -1 }], [{ description: 'Synthetic', weeklyAmount: 1.5 }], [{ description: 'Synthetic', weeklyAmount: 100, paid: false }], null]) {
+    b.months[0].weekly = weekly; assert.throws(() => c.parseBudget(JSON.stringify(b)));
+  }
+});
+test('weekly reserves round remaining days up to whole weeks at every boundary', () => {
+  const m = c.newMonth('2027-01'); m.startDate = '2027-01-01'; m.endDate = '2027-01-31'; m.balance = 50000;
+  m.weekly = [{ description: 'Synthetic weekly item', weeklyAmount: 7000 }];
+  for (const [today, days, weeks, reserved] of [['2027-01-21', 10, 2, 14000], ['2027-01-23', 8, 2, 14000], ['2027-01-24', 7, 1, 7000], ['2027-01-30', 1, 1, 7000], ['2027-01-31', 0, 0, 0], ['2027-02-01', 0, 0, 0]]) {
+    const result = c.budgetTotals(m, today);
+    assert.equal(result.days, days); assert.equal(result.weeks, weeks);
+    assert.equal(result.weeklyReserve, reserved); assert.equal(result.weeklyRows[0], reserved);
+    assert.equal(result.remaining, 50000 - reserved);
+  }
+});
+test('weekly items combine with bills/savings once and future periods use full length', () => {
+  const m = c.newMonth('2027-01'); m.startDate = '2027-01-01'; m.endDate = '2027-01-15'; m.balance = 100000;
+  m.weekly = [{ description: 'Synthetic one', weeklyAmount: 5000 }, { description: 'Synthetic two', weeklyAmount: 2000 }];
+  m.regular = [{ description: 'Synthetic bill', date: '', amount: 10000, paid: false }];
+  m.saved = [{ description: 'Synthetic reserve', amount: 20000 }];
+  const result = c.budgetTotals(m, '2026-12-01');
+  assert.equal(result.weeks, 2); assert.equal(result.weeklyReserve, 14000);
+  assert.equal(result.remaining, 56000);
+  assert.equal(c.parseBudget(JSON.stringify({ format: 'penceful', version: 2, currency: 'GBP', months: [m] })).months[0].weekly.length, 2);
+});
+test('unsafe weekly reserve multiplication refuses the file rather than rounding', () => {
+  const budget = c.newBudget('2027-01-10');
+  budget.months[0].weekly = [{ description: 'Synthetic boundary', weeklyAmount: Number.MAX_SAFE_INTEGER }];
+  assert.throws(() => c.parseBudget(JSON.stringify(budget)));
 });

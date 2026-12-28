@@ -1,6 +1,6 @@
 # Penceful
 
-Penceful is moving to a small GitHub Pages site with local JSON files. The monthly budget tracks unpaid bills, savings reserved inside the account, and borrowing from those savings to show available money until payday. Open/save one JSON file manually through Files or the browser. Bank imports are not implemented yet.
+Penceful is moving to a small GitHub Pages site with local JSON files. The monthly budget tracks unpaid bills, weekly spending reserves, savings reserved inside the account, and borrowing from those savings to show available money until payday. Open/save one JSON file manually through Files or the browser. Bank imports are not implemented yet.
 
 File contents stay in the browser tab and are not uploaded or stored in a browser database. GitHub receives normal requests for the site files. Save manually before closing. Keep previous file versions; there is no automatic backup, sync or conflict detection. A successful share/download request is not proof the file was saved: inspect it in Files and use the confirmation button. Private/normal browser restrictions can affect share/download. There is a 1 MiB input limit.
 
@@ -38,3 +38,13 @@ Current requirements/decisions: SPEC.md. Never stage, commit or push without exp
 6. Save a JSON copy, reopen it, and verify all months/paid flags/amounts. Opening defaults to the period containing today, so navigate to a historical month to inspect it. Repeat on iPhone/iPad with synthetic data only.
 7. This update changes the offline cache version. After deployment, close all old site tabs and reopen online to activate the updated worker before testing offline. No runtime storage of document data or financial uploads is added.
 8. Responsive layout: at phone/tablet widths, entries become labelled cards; wider desktop layouts retain tables. With synthetic entries in all three sections, check iPhone portrait/landscape, iPad split/full screen and enlarged text. Description, date, amount, Paid and Remove should fit without overlapping or horizontal page scrolling. Include the month/date controls and save bar. Automated logic tests do not establish this visual behaviour.
+
+## Weekly budgets
+
+Use Weekly budgets for entries such as food or petrol. Enter a description and weekly amount; Reserved until payday is weekly amount × remaining weeks, with weeks rounded **up** from calendar days. For example, a fictional £70 weekly budget with 10 days left reserves £140; 7 days left reserves £70; payday/ended periods reserve £0. Future periods use their full length. These reserves reduce available-to-spend along with unpaid bills and net savings. There is no Paid checkbox.
+
+Do not leave the same item in Regular expenditure: both sections count toward reserves. Existing entries are not moved automatically. Monthly carry-forward remains deferred.
+
+New files use version 2. Version 1 files gain an empty weekly section in memory and preserve all existing entries; their first edit upgrades the saved copy. Keep the original until the new copy is verified. Older releases cannot read version 2. Unedited original file text remains intact. Weekly calculated amounts are not stored, so opening on a new day recalculates them; the open view also checks once per minute and on focus/visibility return without marking data dirty.
+
+Manual checks: add a synthetic weekly entry, verify its rounded-up reserve and the available total, edit the weekly amount, save/reopen, then remove it and confirm the reserve disappears. Check the new computed column/card on iPhone/iPad. For a repeatable date check use an ended or future period, or a period ending 10 days from today: a £70 weekly entry should show £140 reserved. Confirm old regular entries still appear after importing/editing a version 1 file. Browser/device behaviour remains unverified for this feature.

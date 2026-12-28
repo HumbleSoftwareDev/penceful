@@ -13,7 +13,7 @@ function validate(redrawBudget = true) {
     $('validation').textContent = inspectDocument($('editor').value).description + ' · Valid JSON';
     const value = JSON.parse($('editor').value);
     if (value && value.format === 'penceful') parseBudget($('editor').value);
-    if (redrawBudget && typeof renderBudget === 'function') renderBudget($('editor').value, todayISO(), (text, redraw) => {
+    if (redrawBudget && typeof renderBudget === 'function') renderBudget($('editor').value, todayISO, (text, redraw) => {
       $('editor').value = text; validate(redraw); status('Budget changed. Save a JSON copy to keep your changes.');
     }, message => { budgetError = true; $('save').disabled = true; $('budget-error').textContent = message + ' Correct the field before saving.'; $('budget-error').hidden = false; });
     $('validation').dataset.error = 'false'; $('save').disabled = busy;
@@ -70,6 +70,10 @@ $('confirmed').onclick = () => {
   baseline = pendingCopy; validate(); status('Saved copy confirmed by you. Keep a previous version as a backup.');
 };
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+function refreshDateCalculations() { if (typeof refreshBudgetClock === 'function') refreshBudgetClock(); }
+window.addEventListener('focus', refreshDateCalculations);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshDateCalculations(); });
+window.setInterval(refreshDateCalculations, 60000);
 function updateSaveButton() {
   if (!opened) return;
   try {

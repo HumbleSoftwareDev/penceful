@@ -13,12 +13,13 @@ function setup() {
   const root = new Element('section');
   const context = vm.createContext({ document: { getElementById: () => root, createElement: tag => new Element(tag) }, window: { confirm: () => true } });
   vm.runInContext(fs.readFileSync('docs/budget.js', 'utf8') + '\n' + fs.readFileSync('docs/budget-ui.js', 'utf8'), context);
-  let value = context.newBudget('2027-01-10'); value.months[0].regular.push({ date: '', description: 'Synthetic bill', amount: 1000, paid: false });
+  let today = '2027-01-10';
+  let value = context.newBudget(today); value.months[0].regular.push({ date: '', description: 'Synthetic bill', amount: 1000, paid: false });
   const errors = [];
-  const render = () => context.renderBudget(JSON.stringify(value), '2027-01-10', (text, redraw) => { value = JSON.parse(text); if (redraw) render(); }, error => errors.push(error));
+  const render = () => context.renderBudget(JSON.stringify(value), () => today, (text, redraw) => { value = JSON.parse(text); if (redraw) render(); }, error => errors.push(error));
   render();
   function all(node = root) { return [node, ...node.children.flatMap(child => all(child))]; }
-  return { root, context, all, errors, value: () => value };
+  return { root, context, all, errors, value: () => value, setToday: date => { today = date; vm.runInContext('refreshBudgetClock()', context); } };
 }
 test('sequential form changes retain current values and controls while recomputing amounts', () => {
   const ui = setup(); const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Current account')).children[0];
@@ -67,4 +68,34 @@ test('all row amount fields clear zero, accept replacement and retain nonzero va
   assert.equal(ui.value().months[0].regular.at(-1).amount, 1234);
   assert.equal(ui.value().months[0].saved.at(-1).amount, 1234);
   assert.equal(ui.value().months[0].borrowed.at(-1).amount, 1234);
+});
+test('weekly rows support zero focus, amount editing, computed reserve and removal without Paid', () => {
+  const ui = setup();
+  const section = () => ui.all().find(node => node.tag === 'section' && node.children.some(child => child.tag === 'h3' && child.textContent === 'Weekly budgets'));
+  section().children.find(node => node.tag === 'button' && node.textContent === 'Add entry').onclick();
+  const amount = ui.all().find(node => node.attributes['aria-label'] === 'Weekly budgets row 1: Weekly budget');
+  amount.onfocus(); assert.equal(amount.value, ''); amount.value = '70.00'; amount.onchange(); amount.onblur();
+  const output = ui.all().find(node => node.attributes['aria-label'] === 'Weekly budgets row 1: Reserved until payday');
+  assert.equal(output.textContent, '£210.00');
+  assert.equal(ui.value().months[0].weekly[0].weeklyAmount, 7000);
+  assert.ok(!ui.all().some(node => node.attributes['aria-label'] === 'Weekly budgets row 1: Paid'));
+  const saved = JSON.stringify(ui.value());
+  assert.equal(ui.context.parseBudget(saved).months[0].weekly[0].weeklyAmount, 7000);
+  ui.all().find(node => node.attributes['aria-label'] === 'Remove Weekly budgets row 1').onclick();
+  assert.equal(ui.value().months[0].weekly.length, 0);
+  assert.deepEqual(ui.errors, []);
+});
+test('calendar refresh changes weekly reserves without altering data or replacing controls', () => {
+  const ui = setup();
+  const section = ui.all().find(node => node.tag === 'section' && node.children.some(child => child.tag === 'h3' && child.textContent === 'Weekly budgets'));
+  section.children.find(node => node.tag === 'button' && node.textContent === 'Add entry').onclick();
+  const amount = ui.all().find(node => node.attributes['aria-label'] === 'Weekly budgets row 1: Weekly budget');
+  amount.value = '70.00'; amount.onchange();
+  const before = JSON.stringify(ui.value());
+  ui.setToday('2027-01-22');
+  const output = ui.all().find(node => node.attributes['aria-label'] === 'Weekly budgets row 1: Reserved until payday');
+  assert.equal(output.textContent, '£70.00');
+  assert.equal(JSON.stringify(ui.value()), before);
+  assert.ok(ui.all().includes(amount));
+  assert.deepEqual(ui.errors, []);
 });

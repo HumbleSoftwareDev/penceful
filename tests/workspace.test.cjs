@@ -9,7 +9,7 @@ function workspace(share = async () => {}) {
     if (!elements.has(id)) elements.set(id, { value: '', files: [], dataset: {}, textContent: '', hidden: true, addEventListener(type, handler) { this[type] = handler; }, focus() {}, click() {} });
     return elements.get(id);
   };
-  const context = vm.createContext({ document: { getElementById: get }, window: { confirm: () => false, addEventListener() {} }, navigator: { canShare: () => true, share }, File });
+  const context = vm.createContext({ document: { getElementById: get, addEventListener() {} }, window: { confirm: () => false, addEventListener() {}, setInterval() {} }, navigator: { canShare: () => true, share }, File });
   vm.runInContext(fs.readFileSync('docs/document.js', 'utf8') + '\n' + fs.readFileSync('docs/budget.js', 'utf8') + '\n' + fs.readFileSync('docs/app.js', 'utf8'), context);
   return { get, context };
 }
