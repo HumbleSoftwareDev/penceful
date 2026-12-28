@@ -42,3 +42,29 @@ test('navigating to an absent month does not create it until requested', () => {
   assert.equal(ui.value().months[1].startDate, ui.value().months[0].endDate);
   assert.equal(ui.value().months[0].regular[0].description, 'Synthetic bill');
 });
+test('zero balance clears on focus and restores on leaving empty without changing data', () => {
+  const ui = setup(); const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Current account')).children[0];
+  const before = JSON.stringify(ui.value());
+  balance.onfocus(); assert.equal(balance.value, '');
+  balance.onchange(); balance.onblur();
+  assert.equal(balance.value, '0.00');
+  assert.equal(JSON.stringify(ui.value()), before);
+  assert.deepEqual(ui.errors, []);
+});
+test('all row amount fields clear zero, accept replacement and retain nonzero values on focus', () => {
+  const ui = setup();
+  for (const heading of ['Regular expenditure', 'Money saved', 'Money owed to savings']) {
+    const section = ui.all().find(node => node.tag === 'section' && node.children.some(child => child.tag === 'h3' && child.textContent === heading));
+    section.children.find(child => child.tag === 'button' && child.textContent === 'Add entry').onclick();
+    const amounts = ui.all().filter(node => node.attributes['aria-label']?.startsWith(heading + ' row ') && node.attributes['aria-label'].endsWith(': Amount'));
+    const amount = amounts.at(-1);
+    amount.onfocus(); assert.equal(amount.value, '');
+    amount.onblur(); assert.equal(amount.value, '0.00');
+    amount.onfocus(); amount.value = '12.34'; amount.onchange(); amount.onblur();
+    amount.onfocus(); assert.equal(amount.value, '12.34');
+  }
+  assert.deepEqual(ui.errors, []);
+  assert.equal(ui.value().months[0].regular.at(-1).amount, 1234);
+  assert.equal(ui.value().months[0].saved.at(-1).amount, 1234);
+  assert.equal(ui.value().months[0].borrowed.at(-1).amount, 1234);
+});

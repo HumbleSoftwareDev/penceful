@@ -87,6 +87,8 @@ Data design candidates include integer minor currency units, explicit currency, 
 - [x] Run full suite: 16 tests pass, all site JavaScript syntax and diff checks pass.
 - [x] Stop local previews registering an offline worker; unregister only the current preview scope and document using 127.0.0.1 to bypass an old localhost cache. Added loopback detection test; full suite 17 tests passes. Production offline caching retained.
 - [x] User reports cursory local budgeting tests completed and authorises committing this slice for publication/testing. Full physical-device acceptance remains pending; recurring monthly carry-forward explicitly deferred.
+- [x] Amount-entry improvement (2026-12-28): zero balance/row amounts clear on focus; leaving an auto-cleared field empty restores 0.00 without changing data. Nonzero amounts stay visible. Regression tests cover balance, expenditure, savings and borrowing; full suite 19 tests passes.
+- [ ] Verify zero-amount focus/typing/empty-blur behaviour on Mac/iPhone/iPad; broader device tests are deferred at the user's request.
 - [ ] Verify new budget controls on Mac/iPhone/iPad: fictional example, month navigation, payday edits, saved-file round trip and negative/ended-period displays.
 - [ ] Confirm ending-payday labels and manual bank-holiday date adjustments suit the workflow.
 - [x] Define initial versioned monthly JSON and calculation acceptance tests; future schema changes require validation/migration.

@@ -1,6 +1,17 @@
 'use strict';
 let displayedMonth = null;
 function resetBudgetView() { displayedMonth = null; }
+function clearZeroOnFocus(input) {
+  let clearedZero = false;
+  const commit = input.onchange;
+  const restoreEmptyZero = () => {
+    if (!clearedZero || input.value.trim() !== '') return false;
+    input.value = '0.00'; clearedZero = false; return true;
+  };
+  input.onfocus = () => { clearedZero = input.value === '0.00'; if (clearedZero) input.value = ''; };
+  input.onblur = restoreEmptyZero;
+  input.onchange = () => { if (!restoreEmptyZero()) commit(); };
+}
 function renderBudget(text, today, onChange, onError) {
   const root = document.getElementById('budget'); root.replaceChildren();
   const value = JSON.parse(text);
@@ -58,6 +69,7 @@ function renderBudget(text, today, onChange, onError) {
         handler(result);
       } catch (error) { onError(title + ': ' + error.message); }
     };
+    if (type === 'text') clearZeroOnFocus(input);
     wrapper.append(input); return wrapper;
   }
   const updateMonth = (mutate, redraw = false) => change(copy => mutate(copy.months.find(m => m.month === displayedMonth)), redraw);
@@ -89,6 +101,7 @@ function renderBudget(text, today, onChange, onError) {
         input.onchange = () => {
           try { handler(input); } catch (error) { onError(error.message); }
         };
+        if (name === 'Amount') clearZeroOnFocus(input);
         td.append(input); tr.append(td);
       }
       const update = (name, value) => updateMonth(m => { m[kind][index][name] = value; });
