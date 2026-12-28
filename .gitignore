@@ -4,3 +4,5 @@
 /data/
 /backups/
 .DS_Store
+# VS Code test-runner settings include the machine-specific NVM executable path.
+/.vscode/settings.json

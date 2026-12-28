@@ -1,7 +1,9 @@
 'use strict';
 let displayedMonth = null;
+let selectedBudgetTab = 'overview';
+let expandedEntrySections = new Set();
 let refreshBudgetClock = () => {};
-function resetBudgetView() { displayedMonth = null; refreshBudgetClock = () => {}; }
+function resetBudgetView() { displayedMonth = null; selectedBudgetTab = 'overview'; expandedEntrySections = new Set(); refreshBudgetClock = () => {}; }
 function clearZeroOnFocus(input) {
   let clearedZero = false;
   const commit = input.onchange;
@@ -55,6 +57,33 @@ function renderBudget(text, today, onChange, onError) {
     })));
     return;
   }
+  const tabs = el('div', undefined, 'budget-tabs');
+  tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Budget views');
+  const panels = {};
+  const tabButtons = {};
+  function selectTab(key) {
+    selectedBudgetTab = key;
+    for (const name of ['overview', 'entries']) {
+      panels[name].hidden = name !== key;
+      tabButtons[name].setAttribute('aria-selected', String(name === key));
+      tabButtons[name].tabIndex = name === key ? 0 : -1;
+    }
+  }
+  for (const [key, title] of [['overview', 'Overview'], ['entries', 'Entries']]) {
+    const panel = el('div'); panel.id = 'budget-panel-' + key;
+    panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', 'budget-tab-' + key);
+    const tab = button(title, () => selectTab(key)); tab.id = 'budget-tab-' + key;
+    tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', panel.id);
+    tab.onkeydown = event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? 'overview' : event.key === 'End' ? 'entries' : key === 'overview' ? 'entries' : 'overview';
+      selectTab(next); tabButtons[next].focus();
+    };
+    panels[key] = panel; tabButtons[key] = tab; tabs.append(tab);
+  }
+  root.append(tabs, panels.overview, panels.entries);
+  selectTab(selectedBudgetTab);
   let totals = budgetTotals(month, today);
   const summary = el('div', undefined, 'budget-summary');
   const amounts = [];
@@ -62,7 +91,7 @@ function renderBudget(text, today, onChange, onError) {
     const card = el('div'); const amountNode = el('strong', money(amount)); amounts.push(amountNode); card.append(el('span', title), amountNode); summary.append(card);
   }
   const daysNode = el('p', '', 'fine');
-  root.append(summary, daysNode);
+  panels.overview.append(summary, daysNode);
   function field(title, type, initial, handler, nonnegative = false) {
     const wrapper = el('label', title); const input = el('input'); input.type = type; input.value = initial;
     if (type === 'text') { input.inputMode = 'decimal'; input.autocomplete = 'off'; }
@@ -81,9 +110,9 @@ function renderBudget(text, today, onChange, onError) {
   inputs.append(field('Current account balance (£)', 'text', (month.balance / 100).toFixed(2), amount => updateMonth(m => { m.balance = amount; })),
     field('Period starts (payday)', 'date', month.startDate, date => updateMonth(m => { m.startDate = date; })),
     field('Next payday', 'date', month.endDate, date => updateMonth(m => { m.endDate = date; })));
-  root.append(inputs);
+  panels.overview.append(inputs);
   const reserve = el('p', 'Unpaid regular expenditure: ' + money(totals.unpaid) + ' · Savings reserved: ' + money(totals.reserve), 'reserve-line');
-  root.append(reserve);
+  panels.overview.append(reserve);
   const reserveWarning = el('p', 'Borrowing exceeds recorded savings. The negative reserve is included in the total; check these entries.', 'budget-warning');
   const remainingWarning = el('p', 'The current balance does not cover the recorded reserves and unpaid commitments.', 'budget-warning');
   root.append(reserveWarning, remainingWarning);
@@ -139,7 +168,12 @@ function renderBudget(text, today, onChange, onError) {
     table.append(thead, body); wrap.append(table); section.append(wrap);
     section.append(button('Add entry', () => updateMonth(m => { m[kind].push(kind === 'regular' ? { date: '', description: '', amount: 0, paid: false } : isWeekly ? { description: '', weeklyAmount: 0 } : { description: '', amount: 0 }); }, true)));
     tableTotals[kind] = el('p', '', 'table-total'); section.append(tableTotals[kind]);
-    root.append(section);
+    const details = el('details', undefined, 'entry-section');
+    const caption = el('summary');
+    caption.append(el('span', heading), el('span', month[kind].length + ' entries', 'fine'));
+    details.open = expandedEntrySections.has(kind);
+    details.ontoggle = () => { if (details.open) expandedEntrySections.add(kind); else expandedEntrySections.delete(kind); };
+    details.append(caption, section); panels.entries.append(details);
   }
   table('regular', 'Regular expenditure'); table('weekly', 'Weekly budgets'); table('saved', 'Money saved'); table('borrowed', 'Money owed to savings');
   refreshNumbers = () => {

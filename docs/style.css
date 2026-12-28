@@ -206,3 +206,12 @@ input::-webkit-date-and-time-value { min-width: 0; text-align: left; }
   .budget-table .entry-actions button { width: 100%; }
   .budget-summary { grid-template-columns: minmax(0, 1fr); }
 }
+
+.budget-tabs { display: flex; gap: .25rem; background: var(--soft); padding: .25rem; border-radius: 10px; margin-block: .75rem; }
+.budget-tabs button { flex: 1; border-color: transparent; background: transparent; }
+.budget-tabs button[aria-selected=true] { background: var(--surface); border-color: var(--line); }
+.entry-section { border-bottom: 1px solid var(--line); }
+.entry-section > summary { min-height: 44px; padding-block: .75rem; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.entry-section > summary .fine { margin-left: .6rem; font-weight: 400; }
+.entry-section .budget-table { margin-top: .25rem; }
+.entry-section .budget-table > h3 { display: none; }

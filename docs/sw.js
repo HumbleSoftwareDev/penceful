@@ -1,6 +1,6 @@
 'use strict';
 // Cache application files only. User-opened JSON never enters Cache Storage.
-const CACHE = 'penceful-shell-v6';
+const CACHE = 'penceful-shell-v7';
 const FILES = ['./', './index.html', './style.css', './document.js', './budget.js', './budget-ui.js', './app.js'];
 const shellURLs = new Set(FILES.map(path => new URL(path, self.registration.scope).href));
 self.addEventListener('install', event => {

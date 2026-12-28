@@ -72,6 +72,9 @@ Data design candidates include integer minor currency units, explicit currency, 
 
 ## Living TODO list
 
+- [x] Tabbed budget layout (2026-12-28): Overview opens first with available/daily/weekly spending, balance, period dates and reserve totals. Entries contains four native expandable category sections, initially collapsed with entry counts. Tabs and expanded categories survive ordinary redraws; opening/new document resets the view. Warnings and file/save feedback remain visible outside panels. Applies at all widths for consistent navigation; no schema/storage/calculation changes. Cache version bumped. Full suite 28 tests passes, JavaScript syntax and diff checks pass; DOM shims do not verify rendering.
+- [ ] Verify tabs on iPhone/iPad: Overview initially shown; switch to Entries, expand each category, edit/add/remove synthetic entries, then return to Overview and check updated totals. Confirm no horizontal scrolling, practical page length, enlarged-text layout and VoiceOver/tab keyboard navigation.
+
 - [x] Record GitHub Pages and manual local JSON open/save decision.
 - [x] Prepare buildless `docs/` site with local file workspace and unsaved-edit safeguards.
 - [x] Add six website tests for validation, filenames, cancelled/invalid replacement and explicit saved-copy confirmation; syntax and diff checks pass.
