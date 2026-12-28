@@ -1,10 +1,10 @@
 # Penceful — Specification
 
-Status: first manual monthly budgeting slice implemented and cursory local testing reported by the user. Detailed device checks and publication are pending.
+Status: manual monthly budgeting, weekly payment dates and status-first tabs are implemented. User reports the latest weekly-date slice works. Yearly files, the manual checklist and audit requirements below are agreed product direction, not implemented features; detailed workflow decisions and device acceptance remain pending.
 
 ## Goal
 
-Build a small personal budgeting utility that imports bank exports and answers how much money remains available to spend. Replace the existing spreadsheet workflow only once its requirements are understood. Prioritise ownership, privacy, simplicity and longevity over features.
+Build a small personal budgeting utility that shows current available spending and lets the user manually tick off payments. Bank CSV import is no longer wanted and is removed from scope (user decision, 2026-12-28). Support a useful history of changes for potential later analysis. Establish the everyday workflow before further visual design. Prioritise ownership, privacy, simplicity and longevity over features.
 
 ## Architecture decision — 2026-12-27
 
@@ -14,9 +14,22 @@ The user chose a static GitHub Pages site with **local JSON files and manual ope
 - All file processing happens on-device in the browser tab. No backend, analytics, telemetry, external fonts/scripts, bank APIs or financial uploads. GitHub receives normal requests for application code/assets; code hosting is a trust/update dependency.
 - Keep document contents in memory until the user saves. No browser database or automatic document persistence. A service worker caches application files only for offline reopening after an online visit; it never caches user JSON. Device verification is pending.
 - User manages file copies, backups and transfers through Files/iCloud Drive. No automatic cross-device sync, conflict detection or collaborative editing. iCloud is not local-only or conflict-free.
-- Warn before replacing unsaved edits, validate before saving and preserve original JSON text. Save a copy; never claim a share/download request proves that a file was saved. Ask the user to inspect the saved copy before marking changes saved.
+- Warn before replacing unsaved edits, validate before saving and preserve original JSON text. Reuse the opened filename by default; no requirement to rename each save. The current implementation prepares a copy through share/download, with replacement or duplicate naming controlled by the browser/Files. Save a copy; never claim a share/download request proves that a file was saved. Ask the user to inspect the saved copy before marking changes saved.
 - No subscriptions, developer signing or periodic reinstall workflow. No installable PWA/manifest currently included.
 - Publishing must respect the existing staging/commit/push permission boundary. User reports the phone setup/testing worked after the GitHub Pages instructions; deployment has not been independently inspected and the agent has not pushed.
+
+## Yearly file decision — 2026-12-28
+
+The user reaffirmed portable offline JSON files over browser storage, accepting the manual opening/saving friction on iPhone. Use **one budget file per year**, containing that year's monthly periods; do not split into monthly files. This is the agreed target, not implemented behaviour: current version 3 files can contain multiple years.
+
+- Keep manual open/save and reuse the loaded filename for routine saves. Suggested naming is `penceful-2027.json`, changing for a new year rather than each save; the exact naming convention remains an implementation detail.
+- No browser database, document autosave, automatic folder scanning or assumption of write access to the opened file. A fresh session still requires choosing the file. User manages save location, replacement/duplicates, backups and transfers; retain unsaved-change warnings and saved-copy confirmation.
+- Keep older yearly files available as archives that can be reopened and, if necessary, corrected explicitly. Do not automatically find/load/merge other years or assume an archive can never change. Cross-year analysis is a future possibility, not part of this increment.
+- Proposed year boundary: assign a whole monthly period to the year of its existing ending-payday month label. Thus January 2027 belongs in the 2027 file even though it begins in December 2026. Confirm this rule before implementation; do not split a payday-to-payday period at 1 January.
+- Define an explicit, user-reviewed new-year process before building it. Agree what happens to savings, borrowing, outstanding commitments, weekly next-payment dates and the manually entered balance. Do not automatically carry values/paid flags forward, change the balance or count commitments twice. General monthly carry-forward remains undecided.
+- Existing multi-year files require a recoverable migration/split, preserving all periods and leaving the source untouched. The user must inspect and save the resulting yearly files. Schema/version changes, year validation and cross-file links need tests before release.
+- The audit storage recommendation remains to keep each year's budget and its audit in the same yearly file, pending agreement. A rollover should reference its source year/document and record opening state, without duplicating the entire prior audit or fabricating earlier events. Define how later corrections and outstanding prior-year commitments remain traceable.
+- Yearly boundaries limit routine growth but do not guarantee files stay below the current application-defined 1 MiB limit. Measure realistic synthetic annual data plus audit, check both save and reopen limits, and agree an appropriate limit before implementation. Never silently discard history or automatically create monthly fragments to meet a limit.
 
 ## Requirements and preferences
 
@@ -31,9 +44,47 @@ The user chose a static GitHub Pages site with **local JSON files and manual ope
 - Work offline after application files have been cached and local data is available. Offline support is implemented but not yet verified on devices.
 - Never stage, commit or push without specific explicit permission. See AGENTS.md.
 
+## Workflow direction — 2026-12-28
+
+Confirmed user requirements:
+
+- Manual tracking replaces the earlier bank CSV/import plan. The user checks their bank independently and ticks payments themselves. No bank parser, transaction upload, deduplication or automatic matching is planned.
+- The front page shows current spending status and payments that have not yet been ticked off, with a control to mark each paid. It must support this everyday task without visiting the entries editor.
+- Payment descriptions, amounts and dates are read-only on the front page. Adding, editing and removing payment definitions belongs in Entries. This does not remove the existing separate ability to update the current account balance manually.
+- Keep spending figures prominent and file/period controls compact. Agree and verify the workflow before making broader visual changes.
+- Add audit metadata showing when the budget was last updated and what was added or changed. Preserve structured data useful for possible later analysis; analysis screens/reports are not part of this increment.
+- Saving should reuse the filename; a new filename for every update is unnecessary. Undo may be useful, but is a possible later capability, not an agreed requirement for this increment.
+
+Intended everyday flow: open the chosen yearly JSON file → see the current period's spending status and unpaid payments → tick payments already taken and update the bank balance manually → save using the existing filename and inspect the saved copy. Ticking a regular payment continues to release its reserve without changing the balance automatically. Editing payment definitions remains a separate task in Entries.
+
+Checklist details to resolve before implementation:
+
+- Regular unpaid expenditure is the initial clear source of checklist items. Decide how dated weekly payments appear and are ticked: an individual weekly occurrence should advance its next-payment date by seven days, without marking every future occurrence paid. This is a proposal, not an implemented or confirmed interaction.
+- Decide whether to list all unpaid payments in the selected period or only payments due/overdue, and how undated regular entries appear. Recommended default: all unpaid regular payments in the selected period, earliest due first, overdue clearly labelled, undated entries last; distinguish a historical/future period from the current one.
+- Blank-date weekly budgets currently reserve rounded-up weeks and have no specific payment occurrences. Agree how they fit the checklist without inventing due dates or changing their existing totals.
+- Agree correction behaviour when ticking removes a payment from the unpaid list. Provide a clear way to reverse a mistaken tick; decide whether this is a short-lived undo action, access to paid items, or the existing Entries control. Preserve a corresponding correction in the audit.
+
+## Audit and saving — proposed design
+
+**Recommendation: keep the audit inside the same yearly JSON file as the budget.** One portable document keeps current state and history together through the manual open/save workflow. A separate audit file would require coordinating two saves and could leave history missing or mismatched. This storage recommendation is pending user agreement; no schema change is made by this specification update.
+
+Proposed minimum design for the implementation discussion:
+
+- A versioned document with stable document/entry identifiers, a last-updated timestamp and an ordered list of change events. Use both event identifiers/sequence and ISO UTC timestamps from the device clock so events are distinguishable even when timestamps match or the clock changes. These timestamps describe recorded edits, not bank settlement times or verified disk writes.
+- Record successful meaningful changes: creating a period or entry, changing a balance/date/amount/description, ticking or reversing a payment, advancing a weekly next-payment date and removing an entry. Each event identifies the period/entry, action and relevant before/after values; additions/removals retain enough entry detail for later interpretation. Keep money in pennies and budget dates as calendar dates.
+- For weekly payment actions, retain the intended payment occurrence date separately from when the user ticked it. Potential future analysis must distinguish marking an expected payment from evidence of its actual amount/date: ticking a £70 budget is not a bank transaction record.
+- Opening, navigating, expanding sections, recalculating with the clock, and saving an unchanged document must not create financial-change events or alter last-updated metadata. A failed edit must not be recorded as successful. Define one user action as one audit event rather than logging every keystroke.
+- Preserve earlier events when recording corrections or future undo. Undo should append a reversing event linked to the original action rather than erase history; its scope, persistence and interface remain undecided. Undo is not a backup or a substitute for saving.
+- Migration must preserve existing balances, entries and totals. Older documents have no known historical timestamps: do not invent past changes or label migration time as their original creation/update. Define an explicit history-start baseline and distinguish unknown earlier history.
+- Audit contents are private financial data with the same on-device processing and manual-save boundaries as the rest of the budget. They persist only when saved. Retaining deleted/edited values means they remain in the saved history; explain this in contextual help. This is a user-editable personal history, not independent verification of payments.
+- Validate imported audit data as untrusted JSON and preserve it across round trips. Plan how direct JSON editing interacts with history and stable identifiers before implementation; it must not silently bypass or fabricate a complete audit.
+- Assess document growth against the current 1 MiB input limit. Do not silently truncate history or create files the app cannot reopen. Agree a safe limit/archiving approach before that boundary is reached; separate analysis exports can be considered later if needed.
+
+Filename reuse changes naming friction, not persistence guarantees: share/download may offer replacement or create a numbered duplicate. Keep unsaved-change feedback and explicit saved-copy confirmation. Never silently overwrite a newer file or claim a verified write. Keep independent backups; audit/undo within a file cannot recover a lost or corrupt file. No automatic sync or direct file-overwrite capability is introduced by this direction.
+
 ## Current implementation
 
-A manual monthly budget screen with period navigation, current-period default, balance, period dates, regular expenditure/paid flags, weekly spending budgets with calculated reserves, savings, borrowing from savings and available total/daily/weekly amounts. One JSON document contains all months. Rows can be added, edited and removed. A missing month is created only on request, initially empty; no automatic recurring-entry carry-forward or account-balance adjustment.
+A manual monthly budget screen with period navigation, current-period default, balance, period dates, regular expenditure/paid flags, weekly spending budgets with calculated reserves, savings, borrowing from savings and available total/daily/weekly amounts. Currently one JSON document can contain months from multiple years; the agreed yearly-file boundary is not yet implemented. Rows can be added, edited and removed. A missing month is created only on request, initially empty; no automatic recurring-entry carry-forward or account-balance adjustment.
 
 New budget files use format `penceful`, version 3, GBP, and a months array. Version 1 files gain empty weekly arrays; version 2 weekly rows gain blank nextPaymentDate fields in memory. Existing entries and totals are preserved. The first edit upgrades older files to version 3; opening/saving without editing retains original source text. Older application releases cannot open version 3 files, so keep an original backup until verifying the new copy. Money is stored as integer pennies. Unknown schema versions/fields, duplicate JSON keys, invalid dates, overlapping periods and unsafe amounts are rejected before loading. Existing generic JSON remains editable via View or edit JSON; it is not silently converted to a budget. The original file is never written back automatically. Manual share/download, user-confirmed saved copies and unsaved-change guards remain in place. No bank parser is implemented.
 
@@ -62,15 +113,35 @@ Fictional acceptance example used in tests: balance £1,500; saved £1,000; borr
 
 ## Product discovery still needed
 
-Synthetic bank CSV headings and transaction identity/deduplication rules; whether/how regular bills and reserves carry forward into new months; employer holiday calendar if automatic payday suggestions beyond weekdays are wanted; handling/interpretation of historical account balances and transaction imports. Confirm before adding those capabilities.
+Checklist scope/order and correction behaviour; weekly payment occurrences, especially blank next-payment dates; audit storage/schema and history-start semantics; direct JSON editing with audit; yearly boundaries, migration and reviewed new-year rollover; whether/how regular bills and reserves carry forward into new months; employer holiday calendar if automatic payday suggestions beyond weekdays are wanted. Bank exports, transaction identity and deduplication discovery are superseded by the manual-tracking decision.
 
-## MVP — provisional
+## Next product increment
 
-Likely capabilities: import bank CSV, validate and deduplicate transactions, categorise as needed, calculate available-to-spend, show import status, manually save/open JSON and restore saved copies. Scope and order require user agreement. No speculative reporting or account integrations.
-
-Data design candidates include integer minor currency units, explicit currency, stable transaction identity, schema version and deterministic calculations. Confirm requirements before fixing the schema.
+Deliver a manual payment checklist on the status page, with editing in Entries, followed by structured audit metadata/history and yearly files with a manual save flow using the existing filename. Coordinate schema changes with the yearly-file migration so existing documents remain recoverable. Settle the checklist and audit decisions above first, then implement small coherent slices. Broader visual polish follows workflow acceptance. Undo and analysis remain deferred unless explicitly agreed.
 
 ## Living TODO list
+
+### Next workflow work — in order
+
+- [x] Confirm one portable offline JSON file per year, retaining manual open/save and filename reuse; browser storage/autosave and folder-based automatic loading are not part of the chosen workflow (2026-12-28). Specification only; current application still supports multi-year files.
+- [ ] Confirm the year boundary using ending-payday month labels, including January periods starting in December. Agree reviewable rollover rules for balance, savings, borrowing, unpaid commitments and weekly dates; do not assume recurring carry-forward.
+- [ ] Design yearly schema validation, stable year/document links and a recoverable split of existing multi-year files. Coordinate with audit migration; preserve originals and every period/event, with explicit handling for history spanning years.
+- [ ] Implement yearly create/open/save and explicit new-year rollover once rules are agreed. Keep the existing filename for ordinary saves, prompt for another year's file when needed, and retain access to archives without automatic folder access. Test year boundaries, leap years, cancellation, invalid/mismatched years, outstanding payments, migration and saved-file round trips.
+- [ ] Measure synthetic annual budget/audit size and set consistent save/open limits. Preserve history and show actionable feedback before a limit is reached; no silent truncation or unrequested monthly splitting.
+
+- [x] Record removal of bank CSV/import plans, front-page manual payment checking, read-only payment details, audit requirement, filename reuse preference and workflow-before-visual-design priority (2026-12-28). Documentation only; application remains unchanged.
+- [ ] Agree checklist scope: regular payments, dated weekly occurrences, blank-date weekly budgets, due/future/undated ordering, and historical-period behaviour. Use fictional examples.
+- [ ] Agree how a mistaken tick is reversed and how completed payments remain accessible; decide whether undo is needed now or deferred.
+- [ ] Confirm audit storage recommendation (same JSON), minimum event fields and timestamps, migration baseline, privacy/retention expectations, raw JSON editing and file-size handling. Define acceptance examples before changing the schema.
+- [ ] Implement the front-page unpaid checklist with read-only details and accessible tick controls; retain Entries editing, prominent spending figures and manual bank-balance updates. Cover regular/weekly behaviour and corrections with deterministic tests once agreed.
+- [ ] Implement the agreed audit schema/migration and record accepted budget changes consistently. Test additions/edits/removals/ticks/reversals, stable IDs, timestamp/sequence behaviour, old-file preservation, malformed input and saved-file round trips. Navigation, clock refresh and no-op saves must not create change history.
+- [ ] Display concise last-updated information and a way to inspect what changed, without pushing current spending/payment checks down the front page. Distinguish in-memory edits from user-confirmed saved copies.
+- [ ] Verify filename reuse through existing share/download on Mac/iPhone/iPad; explain replacement/duplicate handling briefly and retain unsaved/copy-confirmation safeguards. Do not assume automatic overwrite or sync.
+- [ ] Validate the complete manual workflow on devices with synthetic entries: open, inspect status, tick/reverse payments, update balance, inspect audit, save with the same name and reopen. Request results before calling device behaviour verified.
+- [ ] After workflow acceptance, agree and apply visual polish while keeping the status/checklist prominent and controls accessible. No visual implementation is included in this specification update.
+- [ ] Revisit optional undo and later analysis only after the core checklist/audit workflow is accepted; no analysis/reporting feature is currently authorised.
+
+### Existing implementation and outstanding verification
 
 - [x] Weekly next-payment dates (2026-12-28): add optional date controls and count unpaid weekly occurrences before payday; keep overdue payments reserved until explicitly advanced, exclude dates before the period and retain zero reserves for ended periods. Blank dates preserve the original rounded-up-weeks calculation. Version 3 migrates v1/v2 in memory, upgrades on edit, preserves unedited original text and rejects malformed dates/fields. Responsive date column/card labels retained, compatibility help and cache version updated. Full suite 36 tests passes, site JavaScript syntax/diff checks pass. User reports all working and authorises this commit; specific devices/checks were not supplied.
 - [ ] Detailed weekly-date device acceptance remains pending despite user-reported success: on Mac/iPhone/iPad using fictional £70 entries, move next-payment date forward one/two weeks, update balance after payments, check reserves/available, clear date for original calculation, save/reopen and inspect upgraded copy before confirming. Check date picker/layout on phone/tablet; keep the original older file for recovery.
@@ -94,7 +165,7 @@ Data design candidates include integer minor currency units, explicit currency, 
 - [ ] Verify offline reopening after initial online setup on target devices.
 - [x] Obtain specific approval to stage and commit the GitHub Pages workspace and project-note cleanup (2026-12-27). Push is not authorised.
 - [ ] Independently verify the user-reported GitHub Pages setup/live result when needed. Any future agent push still requires explicit approval.
-- [ ] Discover spreadsheet workflow and synthetic bank format; agree available-to-spend examples and MVP scope.
+- [x] Supersede bank-format/import discovery with manual payment checking (2026-12-28). Existing available-to-spend rules remain; checklist/audit scope is tracked above.
 - [x] Capture payday-to-payday monthly entries/navigation/current-month default and spreadsheet table/summary structure, without personal entries or values.
 - [x] Confirm last-working-day payday, savings held inside account and Money Owed as borrowing from own savings; record supplied formulas without personal values.
 - [x] Confirm helper-cell/paid-state rules and use actual calendar days; cover the fictional remaining-money example in tests.
@@ -121,4 +192,4 @@ Data design candidates include integer minor currency units, explicit currency, 
 
 ## Open decisions
 
-Bank export/transaction semantics; monthly carry-forward; automatic holiday calendar if wanted; save/copy naming and backup guidance; whether an installable home-screen app is wanted later. Preserve the chosen manual local-file workflow unless the user changes it.
+Checklist scope and weekly occurrence/correction behaviour; audit storage (same-yearly-file recommendation pending agreement), event schema, migration baseline, direct JSON editing, growth/retention; ending-payday year boundary, multi-year migration and new-year rollover details; whether undo is needed; monthly carry-forward; automatic holiday calendar if wanted; platform-specific same-filename save/recovery guidance; whether an installable home-screen app is wanted later. Bank CSV/import is out of scope. Preserve the chosen manual local-file workflow unless the user changes it.
