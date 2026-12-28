@@ -151,3 +151,25 @@ test('spending status precedes tabs while period navigation is collapsed', () =>
   balance.value = '100.00'; balance.onchange();
   assert.equal(ui.root.children[summary].children[0].children[1].textContent, '£90.00');
 });
+test('weekly next-payment dates update reserves, survive redraw and do not auto-advance', () => {
+  const ui = setup();
+  const weekly = () => ui.all().find(node => node.tag === 'section' && node.children.some(child => child.tag === 'h3' && child.textContent === 'Weekly budgets'));
+  const add = () => weekly().children.find(node => node.textContent === 'Add entry').onclick();
+  add();
+  const input = suffix => ui.all().find(node => node.attributes['aria-label'] === 'Weekly budgets row 1: ' + suffix);
+  input('Weekly budget').value = '70.00'; input('Weekly budget').onchange();
+  input('Next payment due').value = '2027-01-18'; input('Next payment due').onchange();
+  assert.equal(input('Reserved until payday').textContent, '£140.00');
+  assert.equal(ui.value().months[0].weekly[0].nextPaymentDate, '2027-01-18');
+  const before = JSON.stringify(ui.value());
+  ui.setToday('2027-01-26');
+  assert.equal(input('Reserved until payday').textContent, '£140.00');
+  assert.equal(JSON.stringify(ui.value()), before);
+  add();
+  assert.equal(input('Next payment due').value, '2027-01-18');
+  input('Next payment due').value = '2027-01-25'; input('Next payment due').onchange();
+  assert.equal(input('Reserved until payday').textContent, '£70.00');
+  input('Next payment due').value = ''; input('Next payment due').onchange();
+  assert.equal(input('Reserved until payday').textContent, '£70.00');
+  assert.deepEqual(ui.errors, []);
+});

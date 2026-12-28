@@ -149,9 +149,10 @@ input::-webkit-date-and-time-value { min-width: 0; text-align: left; }
 .reserve-table th.entry-description { width: 57%; }
 .reserve-table th.entry-amount { width: 25%; }
 .reserve-table th.entry-actions { width: 18%; }
-.weekly-table th.entry-description { width: 40%; }
-.weekly-table th.entry-amount, .weekly-table th.entry-reserved { width: 22%; }
-.weekly-table th.entry-actions { width: 16%; }
+.weekly-table th.entry-description { width: 26%; }
+.weekly-table th.entry-date { width: 23%; }
+.weekly-table th.entry-amount, .weekly-table th.entry-reserved { width: 18%; }
+.weekly-table th.entry-actions { width: 15%; }
 .entry-reserved output { font-variant-numeric: tabular-nums; padding-block: .7rem; overflow-wrap: anywhere; }
 .budget-table td { padding: .4rem .25rem; border-bottom: 1px solid var(--line); min-width: 0; }
 .budget-table td input { display: block; width: 100%; min-width: 0; max-width: 100%; }

@@ -44,7 +44,7 @@ function suggestedMonth(today) {
   dateNumber(today); const key = today.slice(0, 7);
   return today >= lastWeekday(key) ? shiftMonth(key, 1) : key;
 }
-function newBudget(today) { return { format: 'penceful', version: 2, currency: 'GBP', months: [newMonth(suggestedMonth(today))] }; }
+function newBudget(today) { return { format: 'penceful', version: 3, currency: 'GBP', months: [newMonth(suggestedMonth(today))] }; }
 function rejectDuplicateKeys(text) {
   // JSON.parse has already checked grammar. Scan string tokens and container
   // boundaries to detect duplicate keys that parsing would silently discard.
@@ -70,11 +70,11 @@ function parseBudget(text) {
   const budget = JSON.parse(text);
   rejectDuplicateKeys(text);
   exactKeys(budget, ['format', 'version', 'currency', 'months']);
-  if (budget.format !== 'penceful' || ![1, 2].includes(budget.version) || budget.currency !== 'GBP' || !Array.isArray(budget.months) || budget.months.length > 1200) throw new Error('Unsupported Penceful budget format or version.');
+  if (budget.format !== 'penceful' || ![1, 2, 3].includes(budget.version) || budget.currency !== 'GBP' || !Array.isArray(budget.months) || budget.months.length > 1200) throw new Error('Unsupported Penceful budget format or version.');
   const seen = new Set();
   for (const m of budget.months) {
     const keys = ['month', 'startDate', 'endDate', 'balance', 'regular', 'saved', 'borrowed'];
-    exactKeys(m, budget.version === 2 ? keys.concat('weekly') : keys);
+    exactKeys(m, budget.version >= 2 ? keys.concat('weekly') : keys);
     if (budget.version === 1) m.weekly = [];
     monthKey(m.month);
     if (seen.has(m.month)) throw new Error('Each month must appear only once.'); seen.add(m.month);
@@ -83,9 +83,13 @@ function parseBudget(text) {
     for (const kind of ['regular', 'saved', 'borrowed', 'weekly']) {
       if (!Array.isArray(m[kind]) || m[kind].length > 1000) throw new Error('Too many rows in this month.');
       for (const row of m[kind]) {
-        exactKeys(row, kind === 'regular' ? ['description', 'date', 'amount', 'paid'] : kind === 'weekly' ? ['description', 'weeklyAmount'] : ['description', 'amount']);
+        exactKeys(row, kind === 'regular' ? ['description', 'date', 'amount', 'paid'] : kind === 'weekly' ? (budget.version === 3 ? ['description', 'weeklyAmount', 'nextPaymentDate'] : ['description', 'weeklyAmount']) : ['description', 'amount']);
         if (typeof row.description !== 'string' || row.description.length > 300) throw new Error('Descriptions must be text up to 300 characters.');
         pennies(kind === 'weekly' ? row.weeklyAmount : row.amount);
+        if (kind === 'weekly') {
+          if (budget.version < 3) row.nextPaymentDate = '';
+          if (row.nextPaymentDate !== '') dateNumber(row.nextPaymentDate);
+        }
         if (kind === 'regular') {
           if (row.date !== '') dateNumber(row.date);
           if (typeof row.paid !== 'boolean') throw new Error('Paid status must be true or false.');
@@ -96,7 +100,7 @@ function parseBudget(text) {
   }
   const periods = budget.months.slice().sort((a, b) => a.startDate.localeCompare(b.startDate));
   for (let i = 1; i < periods.length; i++) if (periods[i].startDate < periods[i - 1].endDate) throw new Error('Budget periods overlap; check their payday dates.');
-  budget.version = 2;
+  budget.version = 3;
   return budget;
 }
 function selectMonth(budget, today) {
@@ -112,7 +116,15 @@ function budgetTotals(m, today) {
   const reserve = addPennies(saved, -borrowed);
   const days = Math.max(0, dateNumber(m.endDate) - Math.max(dateNumber(today), dateNumber(m.startDate)));
   const weeks = Math.ceil(days / 7);
-  const weeklyRows = (m.weekly || []).map(row => pennies(row.weeklyAmount * weeks));
+  const weeklyPayments = (m.weekly || []).map(row => {
+    if (!days) return 0;
+    if (!row.nextPaymentDate) return weeks;
+    const next = dateNumber(row.nextPaymentDate), start = dateNumber(m.startDate);
+    // Keep overdue payments reserved; only an explicit date change marks them paid.
+    const first = next + Math.max(0, Math.ceil((start - next) / 7)) * 7;
+    return Math.max(0, Math.ceil((dateNumber(m.endDate) - first) / 7));
+  });
+  const weeklyRows = (m.weekly || []).map((row, index) => pennies(row.weeklyAmount * weeklyPayments[index]));
   const weeklyReserve = weeklyRows.reduce(addPennies, 0);
   const remaining = addPennies(addPennies(addPennies(m.balance, -unpaid), -reserve), -weeklyReserve);
   function rate(multiplier) {
@@ -120,5 +132,5 @@ function budgetTotals(m, today) {
     const numerator = BigInt(Math.abs(remaining)) * BigInt(multiplier), denominator = BigInt(days);
     return pennies(Number((numerator * 2n + denominator) / (denominator * 2n)) * Math.sign(remaining), true);
   }
-  return { unpaid, saved, borrowed, reserve, weeklyReserve, weeklyRows, weeks, remaining, days, perDay: rate(1), perWeek: rate(7) };
+  return { unpaid, saved, borrowed, reserve, weeklyReserve, weeklyRows, weeklyPayments, weeks, remaining, days, perDay: rate(1), perWeek: rate(7) };
 }

@@ -66,3 +66,22 @@ test('opening a budget closes file controls, while save confirmation reveals the
   assert.equal(get('file-menu').open, true);
   assert.equal(get('confirmed').hidden, false);
 });
+test('opening and saving version 2 preserves original text until an edit upgrades it', async () => {
+  let sent;
+  const { get, context } = workspace(async payload => { sent = payload.files[0]; });
+  const old = context.newBudget('2027-01-10'); old.version = 2;
+  old.months[0].weekly = [{ description: 'Synthetic shopping', weeklyAmount: 7000 }];
+  const original = JSON.stringify(old) + '\n';
+  get('file').files = [{ name: 'synthetic.json', size: original.length, text: async () => original }];
+  await get('file').onchange();
+  assert.equal(get('editor').value, original);
+  assert.equal(get('badge').textContent, 'Unchanged');
+  await get('save').onclick();
+  assert.equal(await sent.text(), original);
+  const upgraded = context.parseBudget(original);
+  upgraded.months[0].weekly[0].nextPaymentDate = '2027-01-18';
+  get('editor').value = JSON.stringify(upgraded); get('editor').input();
+  await get('save').onclick();
+  assert.equal(JSON.parse(await sent.text()).version, 3);
+  assert.equal(JSON.parse(await sent.text()).months[0].weekly[0].nextPaymentDate, '2027-01-18');
+});

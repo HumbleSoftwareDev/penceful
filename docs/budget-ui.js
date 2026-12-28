@@ -45,7 +45,7 @@ function renderBudget(text, today, onChange, onError) {
   root.append(el('h2', label(displayedMonth)));
   const period = el('details', undefined, 'period-controls');
   period.append(el('summary', 'Period'), nav);
-  if (value.version === 1) root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
+  if (value.version < 3) root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
   let month = budget.months.find(m => m.month === displayedMonth);
   if (!month) {
     root.append(period, el('p', 'No entry for this month.'));
@@ -130,8 +130,8 @@ function renderBudget(text, today, onChange, onError) {
     const wrap = el('div', undefined, 'table-scroll'); const table = el('table', undefined, kind === 'regular' ? 'regular-table' : isWeekly ? 'weekly-table' : 'reserve-table'); const header = el('tr');
     table.setAttribute('role', 'table'); table.setAttribute('aria-label', heading);
     header.setAttribute('role', 'row');
-    const columnClass = name => ({ 'Due date': 'entry-date', Description: 'entry-description', 'Amount (£)': 'entry-amount', Amount: 'entry-amount', 'Weekly budget (£)': 'entry-amount', 'Weekly budget': 'entry-amount', 'Reserved (£)': 'entry-reserved', Paid: 'entry-paid', '': 'entry-actions' })[name];
-    const headings = kind === 'regular' ? ['Due date', 'Description', 'Amount (£)', 'Paid', ''] : isWeekly ? ['Description', 'Weekly budget (£)', 'Reserved (£)', ''] : ['Description', 'Amount (£)', ''];
+    const columnClass = name => ({ 'Due date': 'entry-date', 'Next payment due': 'entry-date', Description: 'entry-description', 'Amount (£)': 'entry-amount', Amount: 'entry-amount', 'Weekly budget (£)': 'entry-amount', 'Weekly budget': 'entry-amount', 'Reserved (£)': 'entry-reserved', Paid: 'entry-paid', '': 'entry-actions' })[name];
+    const headings = kind === 'regular' ? ['Due date', 'Description', 'Amount (£)', 'Paid', ''] : isWeekly ? ['Description', 'Next payment due', 'Weekly budget (£)', 'Reserved (£)', ''] : ['Description', 'Amount (£)', ''];
     for (const title of headings) { const th = el('th', title, columnClass(title)); th.scope = 'col'; th.setAttribute('role', 'columnheader'); header.append(th); }
     const thead = el('thead'); thead.append(header); const body = el('tbody');
     thead.setAttribute('role', 'rowgroup'); body.setAttribute('role', 'rowgroup');
@@ -157,6 +157,7 @@ function renderBudget(text, today, onChange, onError) {
       const update = (name, value) => updateMonth(m => { m[kind][index][name] = value; });
       if (kind === 'regular') cellInput('Due date', 'date', row.date, input => update('date', input.value));
       cellInput('Description', 'text', row.description, input => update('description', input.value));
+      if (isWeekly) cellInput('Next payment due', 'date', row.nextPaymentDate, input => update('nextPaymentDate', input.value));
       cellInput(isWeekly ? 'Weekly budget' : 'Amount', 'text', ((isWeekly ? row.weeklyAmount : row.amount) / 100).toFixed(2), input => { const amount = parseMoney(input.value); if (amount < 0) throw new Error('Row amounts must not be negative.'); update(isWeekly ? 'weeklyAmount' : 'amount', amount); });
       if (isWeekly) {
         const td = el('td', undefined, 'entry-reserved'); td.setAttribute('role', 'cell');
@@ -170,7 +171,7 @@ function renderBudget(text, today, onChange, onError) {
       removeButton.setAttribute('aria-label', 'Remove ' + heading + ' row ' + (index + 1)); remove.append(removeButton); tr.append(remove); body.append(tr);
     });
     table.append(thead, body); wrap.append(table); section.append(wrap);
-    section.append(button('Add entry', () => updateMonth(m => { m[kind].push(kind === 'regular' ? { date: '', description: '', amount: 0, paid: false } : isWeekly ? { description: '', weeklyAmount: 0 } : { description: '', amount: 0 }); }, true)));
+    section.append(button('Add entry', () => updateMonth(m => { m[kind].push(kind === 'regular' ? { date: '', description: '', amount: 0, paid: false } : isWeekly ? { description: '', weeklyAmount: 0, nextPaymentDate: '' } : { description: '', amount: 0 }); }, true)));
     tableTotals[kind] = el('p', '', 'table-total'); section.append(tableTotals[kind]);
     const details = el('details', undefined, 'entry-section');
     const caption = el('summary');
@@ -190,7 +191,7 @@ function renderBudget(text, today, onChange, onError) {
     tableTotals.borrowed.textContent = 'Total: ' + money(totals.borrowed);
     tableTotals.weekly.textContent = 'Reserved total: ' + money(totals.weeklyReserve);
     weeklyOutputs.forEach((node, index) => { node.textContent = money(totals.weeklyRows[index]); });
-    weeklyExplanation.textContent = totals.weeks + ' weeks reserved (rounded up)';
+    weeklyExplanation.textContent = 'Set the next unpaid date, then advance it after payments. Overdue payments stay reserved until payday. Blank dates use ' + totals.weeks + ' weeks (rounded up). Update your bank balance too.';
   };
   refreshNumbers();
   refreshBudgetClock = () => { today = getToday(); totals = budgetTotals(month, today); refreshNumbers(); };
