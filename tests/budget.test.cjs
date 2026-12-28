@@ -157,3 +157,10 @@ test('version 3 requires date fields and older versions cannot smuggle them in',
   b.version = 2;
   assert.throws(() => c.parseBudget(JSON.stringify(b)));
 });
+test('payment reminders use calendar days and distinguish overdue, today and the seven-day window', () => {
+  for (const [date, expected] of [['', ''], ['2027-01-09', 'Overdue'], ['2027-01-10', 'Due today'], ['2027-01-11', 'Due soon'], ['2027-01-17', 'Due soon'], ['2027-01-18', '']]) {
+    assert.equal(c.paymentReminder(date, '2027-01-10'), expected);
+  }
+  assert.equal(c.paymentReminder('2028-03-01', '2028-02-23'), 'Due soon');
+  assert.equal(c.paymentReminder('2027-03-29', '2027-03-28'), 'Due soon');
+});

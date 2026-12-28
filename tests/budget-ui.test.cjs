@@ -9,13 +9,15 @@ class Element {
   append(...nodes) { this.children.push(...nodes); }
   replaceChildren(...nodes) { this.children = nodes; }
   setAttribute(key, value) { this.attributes[key] = value; }
+  focus() { this.focused = true; }
 }
-function setup() {
+function setup(customize = () => {}) {
   const root = new Element('section');
   const context = vm.createContext({ document: { getElementById: () => root, createElement: tag => new Element(tag) }, window: { confirm: () => true } });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/budget-ui.js'), 'utf8'), context);
   let today = '2027-01-10';
   let value = context.newBudget(today); value.months[0].regular.push({ date: '', description: 'Synthetic bill', amount: 1000, paid: false });
+  customize(value);
   const errors = [];
   const render = () => context.renderBudget(JSON.stringify(value), () => today, (text, redraw) => { value = JSON.parse(text); if (redraw) render(); }, error => errors.push(error));
   render();
@@ -172,4 +174,69 @@ test('weekly next-payment dates update reserves, survive redraw and do not auto-
   input('Next payment due').value = ''; input('Next payment due').onchange();
   assert.equal(input('Reserved until payday').textContent, '£70.00');
   assert.deepEqual(ui.errors, []);
+});
+test('overview checklist has read-only payment details and supports ticking and correction without changing balance', () => {
+  const ui = setup();
+  const checklist = ui.all().find(node => node.className === 'payment-checklist');
+  assert.ok(checklist);
+  assert.ok(ui.all(checklist).filter(node => node.tag === 'input').every(node => node.type === 'checkbox'));
+  const tick = ui.all().find(node => node.id === 'payment-unpaid-0');
+  tick.checked = true; tick.onchange();
+  assert.equal(ui.value().months[0].regular[0].paid, true);
+  assert.equal(ui.value().months[0].balance, 0);
+  assert.equal(ui.all().find(node => node.attributes['aria-label'] === 'Regular expenditure row 1: Paid').checked, true);
+  assert.equal(ui.all().find(node => node.className === 'payments-empty').hidden, false);
+  const correction = ui.all().find(node => node.id === 'payment-paid-0');
+  assert.equal(correction.checked, true);
+  correction.checked = false; correction.onchange();
+  assert.equal(ui.value().months[0].regular[0].paid, false);
+  assert.equal(tick.checked, false);
+  assert.equal(ui.all().find(node => node.className === 'payments-empty').hidden, true);
+  assert.deepEqual(ui.errors, []);
+});
+test('checklist reflects Entries edits and date refresh without changing the document or replacing checkboxes', () => {
+  const ui = setup();
+  const date = ui.all().find(node => node.attributes['aria-label'] === 'Regular expenditure row 1: Due date');
+  date.value = '2027-01-17'; date.onchange();
+  const tick = ui.all().find(node => node.id === 'payment-unpaid-0');
+  assert.ok(ui.all().some(node => node.className === 'payment-reminder' && node.textContent === 'Due soon'));
+  const before = JSON.stringify(ui.value());
+  ui.setToday('2027-01-17');
+  assert.ok(ui.all().some(node => node.className === 'payment-reminder' && node.textContent === 'Due today'));
+  ui.setToday('2027-01-18');
+  assert.ok(ui.all().some(node => node.className === 'payment-reminder' && node.textContent === 'Overdue'));
+  assert.equal(JSON.stringify(ui.value()), before);
+  assert.ok(ui.all().includes(tick));
+  const paid = ui.all().find(node => node.attributes['aria-label'] === 'Regular expenditure row 1: Paid');
+  paid.checked = true; paid.onchange();
+  assert.equal(tick.checked, true);
+  assert.equal(ui.value().months[0].regular[0].paid, true);
+});
+
+test('all unpaid bills appear regardless of due date and only the selected period changes when ticking', () => {
+  const ui = setup(value => {
+    value.months[0].balance = 50000;
+    value.months[0].regular = [
+      { date: '2027-01-09', description: '<script>Fictional overdue</script>', amount: 1000, paid: false },
+      { date: '2027-01-28', description: 'Fictional later bill', amount: 2000, paid: false },
+      { date: '', description: '', amount: 3000, paid: false },
+      { date: '2027-01-05', description: 'Fictional paid bill', amount: 4000, paid: true }
+    ];
+    const next = { ...value.months[0], month: '2027-02', startDate: '2027-01-29', endDate: '2027-02-26', regular: [] };
+    value.months.push(next);
+  });
+  const checklist = ui.all().find(node => node.className === 'payment-checklist');
+  const unpaid = ui.all(checklist).filter(node => node.id?.startsWith('payment-unpaid-'));
+  assert.equal(unpaid.length, 4);
+  const items = checklist.children.find(node => node.tag === 'ul').children;
+  assert.deepEqual(items.map(item => item.hidden), [false, false, false, true]);
+  assert.ok(ui.all(checklist).some(node => node.textContent === '<script>Fictional overdue</script>'));
+  assert.ok(!ui.all(checklist).some(node => node.tag === 'script'));
+  const nextBefore = JSON.stringify(ui.value().months[1]);
+  unpaid[0].checked = true; unpaid[0].onchange();
+  assert.equal(ui.value().months[0].balance, 50000);
+  assert.equal(ui.root.children.find(node => node.className === 'budget-summary').children[0].children[1].textContent, '£450.00');
+  assert.equal(unpaid[1].focused, true);
+  assert.equal(JSON.stringify(ui.value().months[1]), nextBefore);
+  assert.equal(ui.context.parseBudget(JSON.stringify(ui.value())).months[0].regular[0].paid, true);
 });

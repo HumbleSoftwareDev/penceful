@@ -54,3 +54,11 @@ Do not leave the same item in Regular expenditure: both sections count toward re
 New files use version 3. Version 1 files gain an empty weekly section; version 2 weekly entries gain blank next-payment dates in memory. Their existing totals are preserved. The first edit upgrades the saved copy. Keep the original until the new copy is verified. Older releases cannot read version 3. Unedited original file text remains intact. Weekly calculated amounts are not stored, so opening on a new day recalculates them; the open view also checks once per minute and on focus/visibility return without marking data dirty.
 
 Manual checks: add a synthetic weekly entry, verify its rounded-up reserve and the available total, edit the weekly amount, save/reopen, then remove it and confirm the reserve disappears. Check the new computed column/card on iPhone/iPad. For a repeatable date check use an ended or future period, or a period ending 10 days from today: a £70 weekly entry should show £140 reserved. Confirm old regular entries still appear after importing/editing a version 1 file. Browser/device behaviour remains unverified for this feature.
+
+## Overview payment checklist
+
+Overview lists unpaid regular bills with read-only details. Tick a bill after it has come out; the reserve is released but the bank balance is not changed automatically. Expand Paid and untick to correct a mistake. Update the bank balance manually and save the JSON copy. Entries remains the place to add/edit/remove bills; changes there update the checklist too.
+
+Reminders use the existing recorded due date: Due soon means the next seven calendar days, Due today means today and Overdue means the date has passed. Later and undated bills remain visible. This first slice uses existing monthly rows; reusable bill definitions, annual file boundaries, audit history and weekly payment checkboxes are not implemented yet.
+
+Device check with fictional data: add dated/undated bills in Entries, tick one on Overview, verify available increases by its amount and the balance stays unchanged, expand Paid and reverse it, then save/reopen and inspect paid flags. Check phone/tablet layout, enlarged text and keyboard/VoiceOver focus after a row disappears. Automated tests cover state transitions, not actual rendering or native file behaviour.

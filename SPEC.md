@@ -1,6 +1,6 @@
 # Penceful — Specification
 
-Status: manual monthly budgeting, weekly payment dates and status-first tabs are implemented. User reports the latest weekly-date slice works. Yearly files, the manual checklist and audit requirements below are agreed product direction, not implemented features; detailed workflow decisions and device acceptance remain pending.
+Status: manual monthly budgeting, weekly payment dates and status-first tabs are implemented. User reports the latest weekly-date slice works. The Overview regular-bill checklist is implemented against existing monthly rows. Yearly files, reusable bill definitions, weekly checklist actions and audit history remain planned; detailed workflow decisions and device acceptance remain pending.
 
 ## Goal
 
@@ -62,7 +62,7 @@ Checklist details to resolve before implementation:
 - Regular unpaid expenditure is the initial clear source of checklist items. Decide how dated weekly payments appear and are ticked: an individual weekly occurrence should advance its next-payment date by seven days, without marking every future occurrence paid. This is a proposal, not an implemented or confirmed interaction.
 - Decide whether to list all unpaid payments in the selected period or only payments due/overdue, and how undated regular entries appear. Recommended default: all unpaid regular payments in the selected period, earliest due first, overdue clearly labelled, undated entries last; distinguish a historical/future period from the current one.
 - Blank-date weekly budgets currently reserve rounded-up weeks and have no specific payment occurrences. Agree how they fit the checklist without inventing due dates or changing their existing totals.
-- Agree correction behaviour when ticking removes a payment from the unpaid list. Provide a clear way to reverse a mistaken tick; decide whether this is a short-lived undo action, access to paid items, or the existing Entries control. Preserve a corresponding correction in the audit.
+- First regular-bill checklist uses a collapsed Paid section to reverse a mistaken tick; Entries retains its Paid control. This is the initial reversible implementation choice, not general undo. Review on devices; once audit is added, record corrections as events.
 
 ## Recurring regular bills — 2026-12-28
 
@@ -103,7 +103,7 @@ Filename reuse changes naming friction, not persistence guarantees: share/downlo
 
 ## Current implementation
 
-A manual monthly budget screen with period navigation, current-period default, balance, period dates, regular expenditure/paid flags, weekly spending budgets with calculated reserves, savings, borrowing from savings and available total/daily/weekly amounts. Currently one JSON document can contain months from multiple years; the agreed yearly-file boundary is not yet implemented. Rows can be added, edited and removed. A missing month is created only on request, initially empty; no automatic recurring-entry carry-forward or account-balance adjustment.
+A manual monthly budget screen with period navigation, current-period default, balance, period dates, regular expenditure/paid flags, weekly spending budgets with calculated reserves, savings, borrowing from savings and available total/daily/weekly amounts. Overview now shows unpaid regular bills with tick controls and a collapsed Paid section for corrections; definition details remain editable in Entries. Reminders currently use the stored absolute due dates. Currently one JSON document can contain months from multiple years; the agreed yearly-file boundary is not yet implemented. Rows can be added, edited and removed. A missing month is created only on request, initially empty; no automatic recurring-entry carry-forward or account-balance adjustment.
 
 New budget files use format `penceful`, version 3, GBP, and a months array. Version 1 files gain empty weekly arrays; version 2 weekly rows gain blank nextPaymentDate fields in memory. Existing entries and totals are preserved. The first edit upgrades older files to version 3; opening/saving without editing retains original source text. Older application releases cannot open version 3 files, so keep an original backup until verifying the new copy. Money is stored as integer pennies. Unknown schema versions/fields, duplicate JSON keys, invalid dates, overlapping periods and unsafe amounts are rejected before loading. Existing generic JSON remains editable via View or edit JSON; it is not silently converted to a budget. The original file is never written back automatically. Manual share/download, user-confirmed saved copies and unsaved-change guards remain in place. No bank parser is implemented.
 
@@ -140,6 +140,9 @@ Deliver a manual payment checklist on the status page, with editing in Entries, 
 
 ## Living TODO list
 
+- [x] First checklist slice (2026-12-28): Overview lists all unpaid regular bills with read-only description, amount and existing recorded due date, preserving entry order. Tick Paid to release the reserve without changing the bank balance; a collapsed Paid section permits reversal. Both views stay in sync with Entries edits. Reminders use existing absolute dates (Overdue, Due today, Due soon within 1–7 calendar days), refresh with the clock without modifying data, and never hide later/undated bills. Native checkbox controls, text-safe descriptions and focus transfer after ticking. No schema change: reusable definitions, recurring due-day mapping, yearly files, audit and weekly checklist actions remain separate work. Full suite 40 tests passes; JavaScript syntax/diff checks pass. DOM shims do not establish browser rendering/device behaviour.
+- [ ] Check the regular-bill Overview checklist on Mac/iPhone/iPad with fictional entries: tick, open Paid and untick; verify totals, unchanged balance, Entries synchronisation, readable dates, large-text layout and keyboard/VoiceOver focus. Save/reopen to confirm paid flags persist. Device/browser verification pending.
+
 ### Next workflow work — in order
 
 - [x] Confirm regular bills always carry forward and their creation/storage belongs outside monthly entries (2026-12-28). Record reusable definitions with separate monthly payment state as the proposed design; application remains unchanged.
@@ -157,9 +160,9 @@ Deliver a manual payment checklist on the status page, with editing in Entries, 
 
 - [x] Record removal of bank CSV/import plans, front-page manual payment checking, read-only payment details, audit requirement, filename reuse preference and workflow-before-visual-design priority (2026-12-28). Documentation only; application remains unchanged.
 - [ ] Agree checklist scope: regular payments, dated weekly occurrences, blank-date weekly budgets, due/future/undated ordering, and historical-period behaviour. Use fictional examples.
-- [ ] Agree how a mistaken tick is reversed and how completed payments remain accessible; decide whether undo is needed now or deferred.
+- [x] Implement regular-bill correction through a collapsed Paid section and existing Entries controls. General undo remains deferred; review device usability and agree weekly correction separately.
 - [ ] Confirm audit storage recommendation (same JSON), minimum event fields and timestamps, migration baseline, privacy/retention expectations, raw JSON editing and file-size handling. Define acceptance examples before changing the schema.
-- [ ] Implement the front-page unpaid checklist with read-only details and accessible tick controls; retain Entries editing, prominent spending figures and manual bank-balance updates. Cover regular/weekly behaviour and corrections with deterministic tests once agreed.
+- [ ] Extend the implemented regular-bill checklist to reusable definitions and agreed weekly actions. The current slice already supplies read-only details, tick/reversal, Entries synchronisation and prominent spending figures; preserve manual balance updates. Test recurring/weekly behaviour once agreed.
 - [ ] Implement the agreed audit schema/migration and record accepted budget changes consistently. Test additions/edits/removals/ticks/reversals, stable IDs, timestamp/sequence behaviour, old-file preservation, malformed input and saved-file round trips. Navigation, clock refresh and no-op saves must not create change history.
 - [ ] Display concise last-updated information and a way to inspect what changed, without pushing current spending/payment checks down the front page. Distinguish in-memory edits from user-confirmed saved copies.
 - [ ] Verify filename reuse through existing share/download on Mac/iPhone/iPad; explain replacement/duplicate handling briefly and retain unsaved/copy-confirmation safeguards. Do not assume automatic overwrite or sync.

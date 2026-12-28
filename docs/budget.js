@@ -134,3 +134,9 @@ function budgetTotals(m, today) {
   }
   return { unpaid, saved, borrowed, reserve, weeklyReserve, weeklyRows, weeklyPayments, weeks, remaining, days, perDay: rate(1), perWeek: rate(7) };
 }
+
+function paymentReminder(date, today) {
+  if (!date) return '';
+  const days = dateNumber(date) - dateNumber(today);
+  return days < 0 ? 'Overdue' : days === 0 ? 'Due today' : days <= 7 ? 'Due soon' : '';
+}

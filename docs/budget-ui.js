@@ -108,6 +108,61 @@ function renderBudget(text, today, onChange, onError) {
     wrapper.append(input); return wrapper;
   }
   const updateMonth = (mutate, redraw = false) => change(copy => mutate(copy.months.find(m => m.month === displayedMonth)), redraw);
+  const checklist = el('section', undefined, 'payment-checklist');
+  checklist.setAttribute('aria-labelledby', 'payments-heading');
+  const paymentsHeading = el('h3', 'Unpaid regular bills'); paymentsHeading.id = 'payments-heading';
+  const unpaidList = el('ul', undefined, 'payment-list');
+  const paidDetails = el('details', undefined, 'paid-payments');
+  const paidCaption = el('summary'); const paidList = el('ul', undefined, 'payment-list');
+  const emptyPayments = el('p', 'No unpaid regular bills.', 'payments-empty');
+  const paymentNodes = [];
+  paidDetails.append(paidCaption, paidList);
+  checklist.append(paymentsHeading, unpaidList, emptyPayments, paidDetails);
+  panels.overview.append(checklist);
+  const regularPaidInputs = [];
+  function paymentItem(index, paid) {
+    const item = el('li'); const label = el('label', undefined, 'payment-row');
+    const input = el('input'); input.type = 'checkbox'; input.id = 'payment-' + (paid ? 'paid-' : 'unpaid-') + index;
+    const description = el('span', undefined, 'payment-description');
+    const amount = el('strong', undefined, 'payment-amount');
+    const date = el('span', undefined, 'payment-date');
+    const reminder = el('span', undefined, 'payment-reminder');
+    label.append(input, description, amount, date, reminder); item.append(label);
+    input.onchange = () => {
+      const nextPaid = input.checked;
+      updateMonth(m => { m.regular[index].paid = nextPaid; });
+      input.checked = month.regular[index].paid;
+      if (input.checked !== nextPaid) return;
+      // Move focus to a visible control when the checked row leaves this list.
+      const next = nextPaid ? paymentNodes.find((node, i) => i > index && !month.regular[i].paid)
+        || paymentNodes.find((node, i) => !month.regular[i].paid) : paymentNodes[index];
+      (next ? next.unpaid.input : paidCaption).focus();
+    };
+    return { item, input, description, amount, date, reminder };
+  }
+  month.regular.forEach((row, index) => {
+    const unpaid = paymentItem(index, false), paid = paymentItem(index, true);
+    unpaidList.append(unpaid.item); paidList.append(paid.item); paymentNodes.push({ unpaid, paid });
+  });
+  function refreshPayments() {
+    const paidCount = month.regular.filter(row => row.paid).length;
+    emptyPayments.hidden = paidCount !== month.regular.length;
+    paidDetails.hidden = paidCount === 0; paidCaption.textContent = 'Paid (' + paidCount + ')';
+    month.regular.forEach((row, index) => {
+      for (const [kind, nodes] of Object.entries(paymentNodes[index])) {
+        nodes.item.hidden = kind === 'paid' ? !row.paid : row.paid;
+        nodes.input.checked = row.paid;
+        const description = row.description || 'Unnamed bill';
+        nodes.description.textContent = description;
+        nodes.amount.textContent = money(row.amount);
+        nodes.date.textContent = row.date ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(row.date + 'T12:00:00Z')) : 'No due date';
+        nodes.reminder.textContent = row.paid ? '' : paymentReminder(row.date, today);
+        nodes.reminder.hidden = !nodes.reminder.textContent;
+        nodes.input.setAttribute('aria-label', (kind === 'paid' ? 'Mark unpaid: ' : 'Mark paid: ') + description + ', ' + money(row.amount) + ', bill ' + (index + 1));
+      }
+      if (regularPaidInputs[index]) regularPaidInputs[index].checked = row.paid;
+    });
+  }
   const inputs = el('div', undefined, 'period-fields');
   const balanceFields = el('div', undefined, 'period-fields');
   balanceFields.append(field('Current account balance (£)', 'text', (month.balance / 100).toFixed(2), amount => updateMonth(m => { m.balance = amount; })));
@@ -141,7 +196,7 @@ function renderBudget(text, today, onChange, onError) {
       function cellInput(name, type, initial, handler) {
         const td = el('td', undefined, columnClass(name)); const input = el('input'); input.type = type;
         td.setAttribute('role', 'cell');
-        if (type === 'checkbox') input.checked = initial; else input.value = initial;
+        if (type === 'checkbox') { input.checked = initial; regularPaidInputs[index] = input; } else input.value = initial;
         input.id = 'budget-' + kind + '-' + index + '-' + columnClass(name);
         const isAmount = name === 'Amount' || name === 'Weekly budget';
         const caption = el('label', isAmount ? name + ' (£)' : name, 'entry-label'); caption.htmlFor = input.id;
@@ -182,6 +237,7 @@ function renderBudget(text, today, onChange, onError) {
   }
   table('regular', 'Regular expenditure'); table('weekly', 'Weekly budgets'); table('saved', 'Money saved'); table('borrowed', 'Money owed to savings');
   refreshNumbers = () => {
+    refreshPayments();
     [totals.remaining, totals.perDay, totals.perWeek].forEach((amount, i) => { amounts[i].textContent = money(amount); });
     daysNode.textContent = today < month.startDate ? totals.days + ' days in period' : totals.days ? totals.days + ' days until payday' : 'Period ended';
     reserve.textContent = 'Unpaid: ' + money(totals.unpaid) + ' · Weekly: ' + money(totals.weeklyReserve) + ' · Savings: ' + money(totals.reserve);
