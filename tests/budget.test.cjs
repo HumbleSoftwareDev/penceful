@@ -66,10 +66,10 @@ test('ambiguous duplicate fields and overlapping periods are rejected before edi
   assert.throws(() => c.parseBudget(JSON.stringify(b)), /overlap/);
 });
 test('version 1 budgets gain empty weekly lists without changing existing entries or original text', () => {
-  const old = c.newBudget('2027-01-10'); old.version = 1; delete old.months[0].weekly;
+  const old = c.newBudget('2027-01-10'); old.version = 1; delete old.regularBills; delete old.months[0].weekly;
   old.months[0].regular.push({ description: 'Synthetic commitment', date: '', amount: 1234, paid: true });
   const original = JSON.stringify(old), upgraded = c.parseBudget(original);
-  assert.equal(upgraded.version, 3);
+  assert.equal(upgraded.version, 4);
   assert.equal(upgraded.months[0].weekly.length, 0);
   assert.equal(upgraded.months[0].regular[0].amount, 1234);
   assert.equal(upgraded.months[0].regular[0].paid, true);
@@ -132,10 +132,10 @@ test('dated schedules use calendar weeks across leap day and skip dates before t
   assert.equal(c.budgetTotals(m, '2028-03-10').weeklyReserve, 2000);
 });
 test('version 2 weekly rows migrate with blank dates and version 3 validates and round trips dates', () => {
-  const old = c.newBudget('2027-01-10'); old.version = 2;
+  const old = c.newBudget('2027-01-10'); old.version = 2; delete old.regularBills;
   old.months[0].weekly = [{ description: 'Synthetic weekly item', weeklyAmount: 7000 }];
   const original = JSON.stringify(old), migrated = c.parseBudget(original);
-  assert.equal(migrated.version, 3);
+  assert.equal(migrated.version, 4);
   assert.equal(migrated.months[0].weekly[0].nextPaymentDate, '');
   assert.equal(c.budgetTotals(migrated.months[0], '2027-01-10').weeklyReserve, 21000);
   migrated.months[0].weekly[0].nextPaymentDate = '2027-01-18';
@@ -149,11 +149,11 @@ test('version 2 weekly rows migrate with blank dates and version 3 validates and
 });
 
 test('version 3 requires date fields and older versions cannot smuggle them in', () => {
-  const b = c.newBudget('2027-01-10');
+  const b = c.newBudget('2027-01-10'); b.version = 3; delete b.regularBills;
   b.months[0].weekly = [{ description: 'Synthetic weekly item', weeklyAmount: 100 }];
   assert.throws(() => c.parseBudget(JSON.stringify(b)));
   b.months[0].weekly[0].nextPaymentDate = '';
-  assert.equal(c.parseBudget(JSON.stringify(b)).version, 3);
+  assert.equal(c.parseBudget(JSON.stringify(b)).version, 4);
   b.version = 2;
   assert.throws(() => c.parseBudget(JSON.stringify(b)));
 });

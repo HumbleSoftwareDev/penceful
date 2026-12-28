@@ -44,7 +44,7 @@ function suggestedMonth(today) {
   dateNumber(today); const key = today.slice(0, 7);
   return today >= lastWeekday(key) ? shiftMonth(key, 1) : key;
 }
-function newBudget(today) { return { format: 'penceful', version: 3, currency: 'GBP', months: [newMonth(suggestedMonth(today))] }; }
+function newBudget(today) { return { format: 'penceful', version: 4, currency: 'GBP', regularBills: [], months: [newMonth(suggestedMonth(today))] }; }
 function rejectDuplicateKeys(text) {
   // JSON.parse has already checked grammar. Scan string tokens and container
   // boundaries to detect duplicate keys that parsing would silently discard.
@@ -69,8 +69,16 @@ function rejectDuplicateKeys(text) {
 function parseBudget(text) {
   const budget = JSON.parse(text);
   rejectDuplicateKeys(text);
-  exactKeys(budget, ['format', 'version', 'currency', 'months']);
-  if (budget.format !== 'penceful' || ![1, 2, 3].includes(budget.version) || budget.currency !== 'GBP' || !Array.isArray(budget.months) || budget.months.length > 1200) throw new Error('Unsupported Penceful budget format or version.');
+  exactKeys(budget, budget && budget.version === 4 ? ['format', 'version', 'currency', 'regularBills', 'months'] : ['format', 'version', 'currency', 'months']);
+  if (budget.format !== 'penceful' || ![1, 2, 3, 4].includes(budget.version) || budget.currency !== 'GBP' || !Array.isArray(budget.months) || budget.months.length > 1200) throw new Error('Unsupported Penceful budget format or version.');
+  if (budget.version < 4) budget.regularBills = [];
+  if (!Array.isArray(budget.regularBills) || budget.regularBills.length > 1000) throw new Error('Too many regular bill definitions.');
+  const billIds = new Set();
+  for (const bill of budget.regularBills) {
+    validateRegularBill(bill);
+    if (billIds.has(bill.id)) throw new Error('Regular bill identities must be unique.');
+    billIds.add(bill.id);
+  }
   const seen = new Set();
   for (const m of budget.months) {
     const keys = ['month', 'startDate', 'endDate', 'balance', 'regular', 'saved', 'borrowed'];
@@ -80,10 +88,11 @@ function parseBudget(text) {
     if (seen.has(m.month)) throw new Error('Each month must appear only once.'); seen.add(m.month);
     if (dateNumber(m.startDate) >= dateNumber(m.endDate)) throw new Error('Next payday must be after the period start.');
     pennies(m.balance, true);
+    const monthBillIds = new Set();
     for (const kind of ['regular', 'saved', 'borrowed', 'weekly']) {
       if (!Array.isArray(m[kind]) || m[kind].length > 1000) throw new Error('Too many rows in this month.');
       for (const row of m[kind]) {
-        exactKeys(row, kind === 'regular' ? ['description', 'date', 'amount', 'paid'] : kind === 'weekly' ? (budget.version === 3 ? ['description', 'weeklyAmount', 'nextPaymentDate'] : ['description', 'weeklyAmount']) : ['description', 'amount']);
+        exactKeys(row, kind === 'regular' ? (budget.version === 4 && Object.hasOwn(row || {}, 'billId') ? ['description', 'date', 'amount', 'paid', 'billId'] : ['description', 'date', 'amount', 'paid']) : kind === 'weekly' ? (budget.version >= 3 ? ['description', 'weeklyAmount', 'nextPaymentDate'] : ['description', 'weeklyAmount']) : ['description', 'amount']);
         if (typeof row.description !== 'string' || row.description.length > 300) throw new Error('Descriptions must be text up to 300 characters.');
         pennies(kind === 'weekly' ? row.weeklyAmount : row.amount);
         if (kind === 'weekly') {
@@ -91,6 +100,10 @@ function parseBudget(text) {
           if (row.nextPaymentDate !== '') dateNumber(row.nextPaymentDate);
         }
         if (kind === 'regular') {
+          if (Object.hasOwn(row, 'billId')) {
+            if (!billIds.has(row.billId) || monthBillIds.has(row.billId)) throw new Error('Each recurring bill must reference a definition and appear at most once per month.');
+            monthBillIds.add(row.billId);
+          }
           if (row.date !== '') dateNumber(row.date);
           if (typeof row.paid !== 'boolean') throw new Error('Paid status must be true or false.');
         }
@@ -100,7 +113,7 @@ function parseBudget(text) {
   }
   const periods = budget.months.slice().sort((a, b) => a.startDate.localeCompare(b.startDate));
   for (let i = 1; i < periods.length; i++) if (periods[i].startDate < periods[i - 1].endDate) throw new Error('Budget periods overlap; check their payday dates.');
-  budget.version = 3;
+  budget.version = 4;
   return budget;
 }
 function selectMonth(budget, today) {
@@ -139,4 +152,57 @@ function paymentReminder(date, today) {
   if (!date) return '';
   const days = dateNumber(date) - dateNumber(today);
   return days < 0 ? 'Overdue' : days === 0 ? 'Due today' : days <= 7 ? 'Due soon' : '';
+}
+
+function validateRegularBill(bill) {
+  exactKeys(bill, ['id', 'description', 'amount', 'dueDay', 'active']);
+  if (typeof bill.id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(bill.id)) throw new Error('Use a valid regular bill identity.');
+  if (typeof bill.description !== 'string' || bill.description.length > 300) throw new Error('Descriptions must be text up to 300 characters.');
+  pennies(bill.amount);
+  if (bill.dueDay !== null && (!Number.isInteger(bill.dueDay) || bill.dueDay < 1 || bill.dueDay > 31)) throw new Error('Due day must be 1–31, or blank.');
+  if (typeof bill.active !== 'boolean') throw new Error('Regular bill active status must be true or false.');
+}
+function billDueDate(startDate, dueDay) {
+  dateNumber(startDate);
+  if (dueDay === null) return '';
+  if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) throw new Error('Due day must be 1–31, or blank.');
+  function inMonth(key) {
+    const [year, month] = key.split('-').map(Number);
+    const day = Math.min(dueDay, new Date(Date.UTC(year, month, 0)).getUTCDate());
+    const date = key + '-' + String(day).padStart(2, '0'); dateNumber(date); return date;
+  }
+  const first = inMonth(startDate.slice(0, 7));
+  return first >= startDate ? first : inMonth(shiftMonth(startDate.slice(0, 7), 1));
+}
+function populateRegularBills(month, bills) {
+  for (const bill of bills) {
+    if (bill.active && !month.regular.some(row => row.billId === bill.id)) {
+      month.regular.push({ billId: bill.id, description: bill.description, amount: bill.amount, date: billDueDate(month.startDate, bill.dueDay), paid: false });
+    }
+  }
+}
+function makeRecurringBill(budget, month, index) {
+  const row = month.regular[index];
+  if (!row || row.billId) throw new Error('This entry is already linked or no longer exists.');
+  const bill = addRegularBill(budget, { description: row.description, amount: row.amount, dueDay: row.date ? Number(row.date.slice(-2)) : null });
+  row.billId = bill.id;
+}
+function updateRecurringBill(budget, id, changes, today, updateCurrentAmount = false) {
+  const bill = budget.regularBills.find(bill => bill.id === id);
+  if (!bill) throw new Error('Regular bill definition not found.');
+  if (Object.keys(changes).some(key => !['description', 'amount', 'dueDay', 'active'].includes(key))) throw new Error('Unrecognised regular bill change.');
+  const next = { ...bill, ...changes }; validateRegularBill(next);
+  Object.assign(bill, next);
+  if (updateCurrentAmount && Object.hasOwn(changes, 'amount')) {
+    const current = budget.months.find(month => month.startDate <= today && today < month.endDate);
+    const row = current && current.regular.find(row => row.billId === id && !row.paid);
+    if (row) row.amount = next.amount;
+  }
+}
+
+function addRegularBill(budget, fields = {}) {
+  let number = 1;
+  while (budget.regularBills.some(bill => bill.id === 'bill-' + number)) number++;
+  const bill = { id: 'bill-' + number, description: '', amount: 0, dueDay: null, active: true, ...fields };
+  validateRegularBill(bill); budget.regularBills.push(bill); return bill;
 }

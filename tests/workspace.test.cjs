@@ -69,7 +69,7 @@ test('opening a budget closes file controls, while save confirmation reveals the
 test('opening and saving version 2 preserves original text until an edit upgrades it', async () => {
   let sent;
   const { get, context } = workspace(async payload => { sent = payload.files[0]; });
-  const old = context.newBudget('2027-01-10'); old.version = 2;
+  const old = context.newBudget('2027-01-10'); old.version = 2; delete old.regularBills;
   old.months[0].weekly = [{ description: 'Synthetic shopping', weeklyAmount: 7000 }];
   const original = JSON.stringify(old) + '\n';
   get('file').files = [{ name: 'synthetic.json', size: original.length, text: async () => original }];
@@ -82,6 +82,22 @@ test('opening and saving version 2 preserves original text until an edit upgrade
   upgraded.months[0].weekly[0].nextPaymentDate = '2027-01-18';
   get('editor').value = JSON.stringify(upgraded); get('editor').input();
   await get('save').onclick();
-  assert.equal(JSON.parse(await sent.text()).version, 3);
+  assert.equal(JSON.parse(await sent.text()).version, 4);
   assert.equal(JSON.parse(await sent.text()).months[0].weekly[0].nextPaymentDate, '2027-01-18');
+});
+test('recurring definitions and linked paid entries survive save and reopen with the same filename', async () => {
+  let sent;
+  const { get, context } = workspace(async payload => { sent = payload.files[0]; });
+  const b = context.newBudget('2027-01-10');
+  b.months[0].regular.push({ description: 'Fictional bill', amount: 3500, date: '2027-01-15', paid: true });
+  context.makeRecurringBill(b, b.months[0], 0);
+  const source = JSON.stringify(b) + '\n';
+  get('file').files = [{ name: 'synthetic.json', size: source.length, text: async () => source }];
+  await get('file').onchange(); await get('save').onclick();
+  assert.equal(sent.name, 'synthetic.json');
+  assert.equal(await sent.text(), source);
+  const reopened = context.parseBudget(await sent.text());
+  assert.equal(reopened.regularBills[0].dueDay, 15);
+  assert.equal(reopened.months[0].regular[0].billId, reopened.regularBills[0].id);
+  assert.equal(reopened.months[0].regular[0].paid, true);
 });

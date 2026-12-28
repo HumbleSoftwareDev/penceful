@@ -45,7 +45,7 @@ function renderBudget(text, today, onChange, onError) {
   root.append(el('h2', label(displayedMonth)));
   const period = el('details', undefined, 'period-controls');
   period.append(el('summary', 'Period'), nav);
-  if (value.version < 3) root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
+  if (value.version < 4) root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
   let month = budget.months.find(m => m.month === displayedMonth);
   if (!month) {
     root.append(period, el('p', 'No entry for this month.'));
@@ -55,6 +55,7 @@ function renderBudget(text, today, onChange, onError) {
       const following = copy.months.find(m => m.month === shiftMonth(displayedMonth, 1));
       if (previous) next.startDate = previous.endDate;
       if (following) next.endDate = following.startDate;
+      populateRegularBills(next, copy.regularBills);
       copy.months.push(next); copy.months.sort((a, b) => a.month.localeCompare(b.month));
     })));
     return;
@@ -108,6 +109,47 @@ function renderBudget(text, today, onChange, onError) {
     wrapper.append(input); return wrapper;
   }
   const updateMonth = (mutate, redraw = false) => change(copy => mutate(copy.months.find(m => m.month === displayedMonth)), redraw);
+  const definitions = el('details', undefined, 'bill-definitions');
+  definitions.id = 'regular-bill-definitions'; definitions.append(el('summary', 'Regular bill definitions (' + budget.regularBills.length + ')'));
+  definitions.open = expandedEntrySections.has('definitions');
+  definitions.ontoggle = () => { if (definitions.open) expandedEntrySections.add('definitions'); else expandedEntrySections.delete('definitions'); };
+  definitions.append(el('p', 'Active bills appear in new months. Description and due-day edits keep existing entries unchanged. Amount changes can also update the current unpaid bill.', 'fine'));
+  function definitionField(card, bill, title, key, type) {
+    const wrapper = el('label', title), input = el('input'); input.type = type;
+    input.setAttribute('aria-label', 'Regular bill ' + bill.id + ': ' + title);
+    input.value = key === 'amount' ? (bill.amount / 100).toFixed(2) : bill[key] === null ? '' : bill[key];
+    if (key === 'amount') input.inputMode = 'decimal';
+    if (key === 'description') input.maxLength = 300;
+    if (key === 'dueDay') { input.min = '1'; input.max = '31'; input.step = '1'; input.inputMode = 'numeric'; }
+    input.onchange = () => {
+      try {
+        const next = key === 'amount' ? parseMoney(input.value) : key === 'dueDay' ? (input.value === '' ? null : Number(input.value)) : input.value;
+        validateRegularBill({ ...bill, [key]: next });
+        const current = budget.months.find(m => m.startDate <= getToday() && getToday() < m.endDate);
+        const unpaid = current && current.regular.find(row => row.billId === bill.id && !row.paid);
+        const apply = key === 'amount' && next !== bill.amount && unpaid && window.confirm('Also update this bill in the current unpaid period (' + label(current.month) + ')?');
+        change(copy => updateRecurringBill(copy, bill.id, { [key]: next }, getToday(), Boolean(apply)));
+      } catch (error) { onError(error.message); }
+    };
+    if (key === 'amount') clearZeroOnFocus(input);
+    wrapper.append(input); card.append(wrapper);
+  }
+  for (const bill of budget.regularBills) {
+    const card = el('div', undefined, 'bill-definition');
+    definitionField(card, bill, 'Description', 'description', 'text');
+    definitionField(card, bill, 'Amount (£)', 'amount', 'text');
+    definitionField(card, bill, 'Due day (1–31, optional)', 'dueDay', 'number');
+    const activeLabel = el('label', undefined, 'bill-active'), active = el('input'); active.type = 'checkbox'; active.checked = bill.active;
+    active.setAttribute('aria-label', 'Regular bill ' + bill.id + ': Active');
+    active.onchange = () => change(copy => updateRecurringBill(copy, bill.id, { active: active.checked }, getToday()));
+    activeLabel.append(active, el('span', 'Active for new months')); card.append(activeLabel);
+    if (bill.active && !month.regular.some(row => row.billId === bill.id)) {
+      card.append(button('Add to ' + label(displayedMonth), () => updateMonth(m => populateRegularBills(m, [bill]), true)));
+    }
+    definitions.append(card);
+  }
+  definitions.append(button('Add regular bill', () => change(copy => { addRegularBill(copy); })));
+  panels.entries.append(definitions);
   const checklist = el('section', undefined, 'payment-checklist');
   checklist.setAttribute('aria-labelledby', 'payments-heading');
   const paymentsHeading = el('h3', 'Unpaid regular bills'); paymentsHeading.id = 'payments-heading';
@@ -210,7 +252,12 @@ function renderBudget(text, today, onChange, onError) {
         td.append(caption, input); tr.append(td);
       }
       const update = (name, value) => updateMonth(m => { m[kind][index][name] = value; });
-      if (kind === 'regular') cellInput('Due date', 'date', row.date, input => update('date', input.value));
+      if (kind === 'regular') {
+        if (row.billId) {
+          const td = el('td', undefined, 'entry-date'); td.setAttribute('role', 'cell');
+          td.append(el('span', 'Due date', 'entry-label'), el('span', row.date || 'No due date')); tr.append(td);
+        } else cellInput('Due date', 'date', row.date, input => update('date', input.value));
+      }
       cellInput('Description', 'text', row.description, input => update('description', input.value));
       if (isWeekly) cellInput('Next payment due', 'date', row.nextPaymentDate, input => update('nextPaymentDate', input.value));
       cellInput(isWeekly ? 'Weekly budget' : 'Amount', 'text', ((isWeekly ? row.weeklyAmount : row.amount) / 100).toFixed(2), input => { const amount = parseMoney(input.value); if (amount < 0) throw new Error('Row amounts must not be negative.'); update(isWeekly ? 'weeklyAmount' : 'amount', amount); });
@@ -223,7 +270,17 @@ function renderBudget(text, today, onChange, onError) {
       const remove = el('td', undefined, 'entry-actions'); remove.setAttribute('role', 'cell'); const removeButton = button('Remove', () => {
         if (window.confirm('Remove this ' + heading.toLowerCase() + ' row?')) updateMonth(m => { m[kind].splice(index, 1); }, true);
       });
-      removeButton.setAttribute('aria-label', 'Remove ' + heading + ' row ' + (index + 1)); remove.append(removeButton); tr.append(remove); body.append(tr);
+      removeButton.setAttribute('aria-label', 'Remove ' + heading + ' row ' + (index + 1)); remove.append(removeButton);
+      if (kind === 'regular') {
+        if (row.billId) remove.append(el('span', 'Recurring', 'fine'));
+        else remove.append(button('Make recurring', () => {
+          if (window.confirm('Create a reusable bill from this entry? Its existing date, amount and paid status will stay unchanged.')) {
+            expandedEntrySections.add('definitions');
+            change(copy => makeRecurringBill(copy, copy.months.find(m => m.month === displayedMonth), index));
+          }
+        }));
+      }
+      tr.append(remove); body.append(tr);
     });
     table.append(thead, body); wrap.append(table); section.append(wrap);
     section.append(button('Add entry', () => updateMonth(m => { m[kind].push(kind === 'regular' ? { date: '', description: '', amount: 0, paid: false } : isWeekly ? { description: '', weeklyAmount: 0, nextPaymentDate: '' } : { description: '', amount: 0 }); }, true)));

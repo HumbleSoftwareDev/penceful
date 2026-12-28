@@ -243,3 +243,15 @@ input::-webkit-date-and-time-value { min-width: 0; text-align: left; }
   .payment-amount, .payment-reminder { grid-column: 2; }
   .payment-row input { grid-row: 1 / 5; }
 }
+
+.bill-definitions { border-bottom: 1px solid var(--line); margin-bottom: .75rem; }
+.bill-definitions > summary { min-height: 44px; padding-block: .65rem; cursor: pointer; font-weight: 600; }
+.bill-definition { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: .65rem; border: 1px solid var(--line); border-radius: 8px; padding: .75rem; margin-block: .6rem; }
+.bill-definition > label { display: grid; gap: .3rem; min-width: 0; }
+.bill-definition input { width: 100%; }
+.bill-definition > .bill-active { display: flex; align-items: center; gap: .5rem; grid-column: 1 / -1; }
+.bill-active input { width: 44px; height: 44px; flex: 0 0 44px; margin: 0; accent-color: var(--accent); }
+.bill-definition > button { grid-column: 1 / -1; justify-self: start; }
+.bill-definitions > button { margin-bottom: .6rem; }
+.budget-table .entry-actions > * + * { margin-top: .35rem; }
+@media (max-width: 650px) { .bill-definition { grid-template-columns: minmax(0, 1fr); } }

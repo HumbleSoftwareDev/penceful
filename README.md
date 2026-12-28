@@ -1,6 +1,6 @@
 # Penceful
 
-Penceful is moving to a small GitHub Pages site with local JSON files. The monthly budget tracks unpaid bills, weekly spending reserves, savings reserved inside the account, and borrowing from those savings to show available money until payday. Open/save one JSON file manually through Files or the browser. Bank imports are not implemented yet.
+Penceful is moving to a small GitHub Pages site with local JSON files. The monthly budget tracks unpaid bills, weekly spending reserves, savings reserved inside the account, and borrowing from those savings to show available money until payday. Open/save one JSON file manually through Files or the browser. Bank imports are out of scope; payments are checked manually.
 
 The interface is a compact personal tool: file actions at the top, budget controls below, and advanced JSON collapsed. Detailed instructions stay here rather than filling the app screen. Check the compact header/save controls on phone/tablet after publication; calculations and file format are unchanged by this layout cleanup.
 
@@ -36,7 +36,7 @@ Current requirements/decisions: SPEC.md. Never stage, commit or push without exp
 2. Use fictional amounts: balance £1,500; Money Saved £1,000; Money Owed to Savings £200; one unpaid bill £300. Available should be £400. There is no overdraft.
 3. Reduce balance to £1,200 and mark that bill Paid: available should still be £400. Paid flags do not change the bank balance automatically.
 4. Remaining days include today and exclude payday; daily = available/days, weekly = available×7/days, independently rounded to pennies. Future months use the whole period; ended months show no daily/weekly rate. Negative available/reserves are visible with a warning.
-5. Navigate Next/Previous or use the month picker. Viewing an absent month must not create saved data until Create this month is tapped. New months start empty. Navigate back and ensure earlier entries remain.
+5. Navigate Next/Previous or use the month picker. Viewing an absent month must not create saved data until Create this month is tapped. New months receive active regular bill definitions once, unpaid; other categories start empty. Navigate back and ensure earlier entries remain.
 6. Save a JSON copy, reopen it, and verify all months/paid flags/amounts. Opening defaults to the period containing today, so navigate to a historical month to inspect it. Repeat on iPhone/iPad with synthetic data only.
 7. This update changes the offline cache version. After deployment, close all old site tabs and reopen online to activate the updated worker before testing offline. No runtime storage of document data or financial uploads is added.
 8. Responsive layout: at phone/tablet widths, entries become labelled cards; wider desktop layouts retain tables. With synthetic entries in all three sections, check iPhone portrait/landscape, iPad split/full screen and enlarged text. Description, date, amount, Paid and Remove should fit without overlapping or horizontal page scrolling. Include the month/date controls and save bar. Automated logic tests do not establish this visual behaviour.
@@ -49,9 +49,9 @@ For payments already made, set **Next payment due** to the next unpaid date. The
 
 Overdue dates stay reserved until you advance them; passing a payment date does not mark it paid. Dates before the period start skip earlier occurrences, preserving the seven-day cadence. Ended periods reserve zero. A date on/after payday reserves zero. Leave the date blank to use the original rounded-up-weeks calculation. Dates are stored per entry and are not carried into new months automatically.
 
-Do not leave the same item in Regular expenditure: both sections count toward reserves. Existing entries are not moved automatically. Monthly carry-forward remains deferred.
+Do not leave the same item in Regular expenditure: both sections count toward reserves. Existing entries are not moved automatically. Weekly budget carry-forward remains deferred; active regular bill definitions carry into newly created months.
 
-New files use version 3. Version 1 files gain an empty weekly section; version 2 weekly entries gain blank next-payment dates in memory. Their existing totals are preserved. The first edit upgrades the saved copy. Keep the original until the new copy is verified. Older releases cannot read version 3. Unedited original file text remains intact. Weekly calculated amounts are not stored, so opening on a new day recalculates them; the open view also checks once per minute and on focus/visibility return without marking data dirty.
+New files use version 4. Version 1 files gain an empty weekly section; version 2 weekly entries gain blank next-payment dates; versions 1–3 gain empty regular bill definitions in memory. Their existing totals/entries are preserved. The first edit upgrades the saved copy. Keep the original until the new copy is verified. Older releases cannot read version 4. Unedited original file text remains intact. Weekly calculated amounts are not stored, so opening on a new day recalculates them; the open view also checks once per minute and on focus/visibility return without marking data dirty.
 
 Manual checks: add a synthetic weekly entry, verify its rounded-up reserve and the available total, edit the weekly amount, save/reopen, then remove it and confirm the reserve disappears. Check the new computed column/card on iPhone/iPad. For a repeatable date check use an ended or future period, or a period ending 10 days from today: a £70 weekly entry should show £140 reserved. Confirm old regular entries still appear after importing/editing a version 1 file. Browser/device behaviour remains unverified for this feature.
 
@@ -59,6 +59,16 @@ Manual checks: add a synthetic weekly entry, verify its rounded-up reserve and t
 
 Overview lists unpaid regular bills with read-only details. Tick a bill after it has come out; the reserve is released but the bank balance is not changed automatically. Expand Paid and untick to correct a mistake. Update the bank balance manually and save the JSON copy. Entries remains the place to add/edit/remove bills; changes there update the checklist too.
 
-Reminders use the existing recorded due date: Due soon means the next seven calendar days, Due today means today and Overdue means the date has passed. Later and undated bills remain visible. This first slice uses existing monthly rows; reusable bill definitions, annual file boundaries, audit history and weekly payment checkboxes are not implemented yet.
+Reminders use the existing recorded due date: Due soon means the next seven calendar days, Due today means today and Overdue means the date has passed. Later and undated bills remain visible. The checklist shows monthly payment snapshots. Reusable regular bill definitions are managed in Entries; annual file boundaries, audit history and weekly payment checkboxes remain pending.
 
 Device check with fictional data: add dated/undated bills in Entries, tick one on Overview, verify available increases by its amount and the balance stays unchanged, expand Paid and reverse it, then save/reopen and inspect paid flags. Check phone/tablet layout, enlarged text and keyboard/VoiceOver focus after a row disappears. Automated tests cover state transitions, not actual rendering or native file behaviour.
+
+## Reusable regular bills
+
+In Entries, choose Make recurring on one existing regular bill to create its reusable definition and link that entry. The existing amount/date/paid status stays unchanged; other historical rows are not guessed or linked. Do this once per bill you want to recur. Alternatively expand Regular bill definitions and choose Add regular bill; use Add to [month] if it should also appear in the displayed existing month.
+
+Definitions store description, amount, optional due day (1–31) and Active. Creating a new month adds each active bill once as unpaid. Due dates only drive reminders: use the first clamped due day on or after the period start, even if that date lies outside the period. For a 29 January start, due day 30 means 30 January. Every active bill is included once regardless of due day.
+
+Amount changes offer to update that bill in the current unpaid period too; paid/past/already-created future entries keep their recorded amounts. Description and due-day changes apply to newly created months. Uncheck Active to stop a bill appearing in new months; existing entries remain. Removing one month's entry does not deactivate its definition. Linked monthly due dates are read-only snapshots. Balance, weekly budgets, savings and borrowing are not carried forward by this feature.
+
+Manual acceptance: with fictional bills, make one recurring, create the next month, verify a single unpaid entry and its reminder date, accept/decline a definition amount change, check paid history, deactivate and create another month, then save/reopen the v4 file. Keep the original pre-upgrade file until verified. Device layout and picker/dialog behaviour still require actual checks.
