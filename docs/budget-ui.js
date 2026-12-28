@@ -42,11 +42,13 @@ function renderBudget(text, today, onChange, onError) {
   const picker = el('input'); picker.type = 'month'; picker.value = displayedMonth; picker.setAttribute('aria-label', 'Budget month');
   picker.onchange = () => { try { displayedMonth = monthKey(picker.value); refresh(); } catch (error) { onError(error.message); } };
   nav.append(picker, button('Next', () => { displayedMonth = shiftMonth(displayedMonth, 1); refresh(); }), button('Current period', () => { displayedMonth = selectMonth(budget, today); refresh(); }));
-  root.append(nav, el('h2', label(displayedMonth)));
+  root.append(el('h2', label(displayedMonth)));
+  const period = el('details', undefined, 'period-controls');
+  period.append(el('summary', 'Period'), nav);
   if (value.version === 1) root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
   let month = budget.months.find(m => m.month === displayedMonth);
   if (!month) {
-    root.append(el('p', 'No entry for this month.'));
+    root.append(period, el('p', 'No entry for this month.'));
     root.append(button('Create this month', () => change(copy => {
       const next = newMonth(displayedMonth);
       const previous = copy.months.find(m => m.month === shiftMonth(displayedMonth, -1));
@@ -82,7 +84,7 @@ function renderBudget(text, today, onChange, onError) {
     };
     panels[key] = panel; tabButtons[key] = tab; tabs.append(tab);
   }
-  root.append(tabs, panels.overview, panels.entries);
+  // Append the status before navigation so it is the first content on every view.
   selectTab(selectedBudgetTab);
   let totals = budgetTotals(month, today);
   const summary = el('div', undefined, 'budget-summary');
@@ -91,7 +93,7 @@ function renderBudget(text, today, onChange, onError) {
     const card = el('div'); const amountNode = el('strong', money(amount)); amounts.push(amountNode); card.append(el('span', title), amountNode); summary.append(card);
   }
   const daysNode = el('p', '', 'fine');
-  panels.overview.append(summary, daysNode);
+  root.append(summary, daysNode, tabs, panels.overview, panels.entries);
   function field(title, type, initial, handler, nonnegative = false) {
     const wrapper = el('label', title); const input = el('input'); input.type = type; input.value = initial;
     if (type === 'text') { input.inputMode = 'decimal'; input.autocomplete = 'off'; }
@@ -107,12 +109,14 @@ function renderBudget(text, today, onChange, onError) {
   }
   const updateMonth = (mutate, redraw = false) => change(copy => mutate(copy.months.find(m => m.month === displayedMonth)), redraw);
   const inputs = el('div', undefined, 'period-fields');
-  inputs.append(field('Current account balance (£)', 'text', (month.balance / 100).toFixed(2), amount => updateMonth(m => { m.balance = amount; })),
-    field('Period starts (payday)', 'date', month.startDate, date => updateMonth(m => { m.startDate = date; })),
+  const balanceFields = el('div', undefined, 'period-fields');
+  balanceFields.append(field('Current account balance (£)', 'text', (month.balance / 100).toFixed(2), amount => updateMonth(m => { m.balance = amount; })));
+  inputs.append(field('Period starts (payday)', 'date', month.startDate, date => updateMonth(m => { m.startDate = date; })),
     field('Next payday', 'date', month.endDate, date => updateMonth(m => { m.endDate = date; })));
-  panels.overview.append(inputs);
+  period.append(inputs);
+  panels.overview.append(balanceFields);
   const reserve = el('p', 'Unpaid regular expenditure: ' + money(totals.unpaid) + ' · Savings reserved: ' + money(totals.reserve), 'reserve-line');
-  panels.overview.append(reserve);
+  panels.overview.append(reserve, period);
   const reserveWarning = el('p', 'Borrowing exceeds recorded savings. The negative reserve is included in the total; check these entries.', 'budget-warning');
   const remainingWarning = el('p', 'The current balance does not cover the recorded reserves and unpaid commitments.', 'budget-warning');
   root.append(reserveWarning, remainingWarning);

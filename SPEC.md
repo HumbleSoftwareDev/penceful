@@ -22,7 +22,7 @@ The user chose a static GitHub Pages site with **local JSON files and manual ope
 
 - iPhone and iPad are primary targets; Mac is desirable but secondary. Develop in VS Code on Mac; user can run physical-device tests.
 - Native Apple visual style: system fonts, accessible controls, responsive layouts, text scaling, light/dark appearance and adequate touch targets. Avoid UI libraries.
-- Personal-tool interface: compact, functional layout with no marketing copy, hero, promotional footer or decorative empty state. Open/New/Save and budget inputs take priority. Keep routine help terse; retain actionable errors, unsaved-state warnings and saved-copy confirmation.
+- Personal-tool interface: compact, functional layout with no marketing copy, hero, promotional footer or decorative empty state. Current spending status takes priority on the loaded screen; file actions and period settings are disclosed on demand. Keep routine help terse; retain actionable errors, unsaved-state warnings and saved-copy confirmation.
 - A home-screen Shortcut and one-off setup are acceptable; minimise everyday friction.
 - Assume one editing device at a time. Each tab is an independent working copy; users must choose and transfer the latest saved file themselves.
 - Use ordinary, portable, human-readable JSON. Keep real financial files outside the repository. Use synthetic data in tests, logs and examples.
@@ -71,6 +71,9 @@ Likely capabilities: import bank CSV, validate and deduplicate transactions, cat
 Data design candidates include integer minor currency units, explicit currency, stable transaction identity, schema version and deterministic calculations. Confirm requirements before fixing the schema.
 
 ## Living TODO list
+
+- [x] Status-first layout (2026-12-28), following user feedback that file controls and period selection occupy too much of mobile: show month and available/daily/weekly figures before tabs on every platform. Keep daily/weekly side by side on phones. Collapse open/new/filename/save under File and navigation/payday dates under Period; keep balance editable on Overview, unsaved badge/errors visible and reveal saved-copy confirmation after save. File controls close after successful open/new. Manual JSON opening remains required on fresh sessions; no persistence change. Cache version bumped. Full suite 30 tests passes; JavaScript syntax/diff checks pass. No browser/device rendering verified.
+- [ ] Check status-first screen on iPhone portrait, iPad and Mac with synthetic data: figures visible without scrolling after opening, File open/save/confirmation usable, Period navigation/date edits accessible, warnings visible and enlarged text without overflow. Ask user for physical-device results.
 
 - [x] Tabbed budget layout (2026-12-28): Overview opens first with available/daily/weekly spending, balance, period dates and reserve totals. Entries contains four native expandable category sections, initially collapsed with entry counts. Tabs and expanded categories survive ordinary redraws; opening/new document resets the view. Warnings and file/save feedback remain visible outside panels. Applies at all widths for consistent navigation; no schema/storage/calculation changes. Cache version bumped. Full suite 28 tests passes, JavaScript syntax and diff checks pass; DOM shims do not verify rendering.
 - [ ] Verify tabs on iPhone/iPad: Overview initially shown; switch to Entries, expand each category, edit/add/remove synthetic entries, then return to Overview and check updated totals. Confirm no horizontal scrolling, practical page length, enlarged-text layout and VoiceOver/tab keyboard navigation.

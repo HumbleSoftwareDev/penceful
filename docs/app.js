@@ -24,6 +24,7 @@ function replace(text, name, isNew) {
   if (typeof resetBudgetView === 'function') resetBudgetView();
   opened = true; baseline = isNew ? '' : text;
   $('editor').value = text; $('filename').value = name; $('workspace-title').textContent = name;
+  $('file-save').hidden = false; $('file-menu').open = false;
   $('empty').hidden = true; $('document').hidden = false;
   validate();
 }
@@ -60,7 +61,7 @@ $('save').onclick = async () => {
       const link = document.createElement('a'); link.href = url; link.download = name;
       document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
-    pendingCopy = text; $('confirmed').hidden = false;
+    pendingCopy = text; $('confirmed').hidden = false; $('file-menu').open = true;
     status('Check the saved copy in Files, then confirm.');
   } catch (error) { status(error.name === 'AbortError' ? 'Save cancelled. Your document is still here.' : 'Could not prepare the copy: ' + error.message, error.name !== 'AbortError'); }
   finally { busy = false; updateSaveButton(); }

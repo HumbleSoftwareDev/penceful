@@ -53,3 +53,15 @@ test('unsupported budget version cannot replace or save over the current documen
   get('editor').value = text; get('editor').input();
   assert.equal(get('save').disabled, true);
 });
+
+test('opening a budget closes file controls, while save confirmation reveals them', async () => {
+  const { get } = workspace();
+  get('file-menu').open = true;
+  get('new').onclick();
+  assert.equal(get('file-menu').open, false);
+  assert.equal(get('file-save').hidden, false);
+  assert.equal(get('badge').textContent, 'Unsaved changes');
+  await get('save').onclick();
+  assert.equal(get('file-menu').open, true);
+  assert.equal(get('confirmed').hidden, false);
+});

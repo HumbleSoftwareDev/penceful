@@ -110,14 +110,14 @@ test('budget tabs default to overview and switch without changing document data'
   assert.equal(panel('overview').hidden, true);
   assert.equal(tab('entries').attributes['aria-selected'], 'true');
   assert.equal(tab('overview').tabIndex, -1);
-  const sections = ui.all().filter(node => node.tag === 'details');
+  const sections = ui.all().filter(node => node.tag === 'details' && node.className === 'entry-section');
   assert.equal(sections.length, 4);
   assert.ok(sections.every(node => !node.open));
   sections[0].open = true; sections[0].ontoggle();
   const regular = sections[0].children[1];
   regular.children.find(node => node.textContent === 'Add entry').onclick();
   assert.equal(panel('entries').hidden, false);
-  assert.equal(ui.all().find(node => node.tag === 'details').open, true);
+  assert.equal(ui.all().find(node => node.tag === 'details' && node.className === 'entry-section').open, true);
   assert.equal(ui.value().months[0].regular.length, 2);
   tab('overview').onclick();
   assert.equal(panel('overview').hidden, false);
@@ -134,4 +134,19 @@ test('tabs support arrow and boundary keys and reset on a newly opened budget', 
   vm.runInContext('resetBudgetView()', ui.context);
   ui.context.renderBudget(JSON.stringify(ui.value()), '2027-01-10', () => {}, () => {});
   assert.equal(ui.all().find(node => node.id === 'budget-panel-overview').hidden, false);
+});
+
+test('spending status precedes tabs while period navigation is collapsed', () => {
+  const ui = setup();
+  const summary = ui.root.children.findIndex(node => node.className === 'budget-summary');
+  const tabs = ui.root.children.findIndex(node => node.attributes.role === 'tablist');
+  assert.ok(summary >= 0 && summary < tabs);
+  const period = ui.all().find(node => node.className === 'period-controls');
+  assert.ok(!period.open);
+  assert.ok(ui.all(period).some(node => node.attributes['aria-label'] === 'Budget month'));
+  ui.all().find(node => node.id === 'budget-tab-entries').onclick();
+  assert.equal(ui.root.children[summary].hidden, undefined);
+  const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Current account')).children[0];
+  balance.value = '100.00'; balance.onchange();
+  assert.equal(ui.root.children[summary].children[0].children[1].textContent, '£90.00');
 });

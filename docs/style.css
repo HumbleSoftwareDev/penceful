@@ -204,7 +204,7 @@ input::-webkit-date-and-time-value { min-width: 0; text-align: left; }
   .budget-table tbody tr { grid-template-columns: minmax(0, 1fr); }
   .budget-table .entry-description { grid-column: auto; }
   .budget-table .entry-actions button { width: 100%; }
-  .budget-summary { grid-template-columns: minmax(0, 1fr); }
+
 }
 
 .budget-tabs { display: flex; gap: .25rem; background: var(--soft); padding: .25rem; border-radius: 10px; margin-block: .75rem; }
@@ -215,3 +215,13 @@ input::-webkit-date-and-time-value { min-width: 0; text-align: left; }
 .entry-section > summary .fine { margin-left: .6rem; font-weight: 400; }
 .entry-section .budget-table { margin-top: .25rem; }
 .entry-section .budget-table > h3 { display: none; }
+
+/* Keep routine file and period controls out of the status view. */
+.app-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem; padding-block: .35rem; }
+.app-header .badge { text-align: right; }
+.file-menu > summary, .period-controls > summary { min-height: 44px; padding: .6rem .4rem; cursor: pointer; font-weight: 600; }
+.file-menu[open] { grid-column: 1 / -1; }
+.file-controls { padding: .65rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.file-controls .actions { margin-top: .5rem; }
+.period-controls { border-top: 1px solid var(--line); }
+#budget > h2 { font-size: .9rem; color: var(--muted); }

@@ -16,16 +16,24 @@
 <body>
   <header class="app-header">
     <h1>Penceful</h1>
-    <div class="actions"><button id="open" class="primary">Open budget</button><button id="new">New budget</button></div>
-    <input id="file" type="file" accept=".json,application/json" hidden>
+    <span id="badge" class="badge" role="status">No file open</span>
+    <details id="file-menu" class="file-menu">
+      <summary>File</summary>
+      <div class="file-controls">
+        <h2 id="workspace-title">No file open</h2>
+        <div class="actions"><button id="open" class="primary">Open budget</button><button id="new">New budget</button></div>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+        <div id="file-save" hidden>
+          <div class="save-bar"><div class="filename"><label for="filename">Save as</label><input id="filename" value="budget.json" maxlength="100" autocomplete="off" spellcheck="false"></div><button id="save" class="primary">Save JSON copy</button><button id="confirmed" class="quiet" hidden>Saved copy checked</button></div>
+        </div>
+      </div>
+    </details>
   </header>
   <main>
-    <section class="workspace" aria-labelledby="workspace-title">
-      <div class="workspace-heading"><h2 id="workspace-title">No file open</h2><span id="badge" class="badge">No unsaved changes</span></div>
+    <section class="workspace" aria-label="Budget workspace">
       <p id="status" role="status" aria-live="polite"></p>
-      <p id="empty">Open or create a budget.</p>
+      <p id="empty">Choose File to open or create a budget.</p>
       <div id="document" hidden>
-        <div class="save-bar"><div class="filename"><label for="filename">Save as</label><input id="filename" value="budget.json" maxlength="100" autocomplete="off" spellcheck="false"></div><button id="save" class="primary">Save JSON copy</button><button id="confirmed" class="quiet" hidden>Saved copy checked</button></div>
         <p id="budget-error" role="alert" hidden></p>
         <section id="budget" aria-label="Monthly budget" hidden></section>
         <details class="raw-json"><summary>JSON</summary>
