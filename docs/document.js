@@ -2,7 +2,7 @@
 // JSON is validated but its source text is preserved, including whitespace and
 // duplicate keys. Penceful schema validation is applied separately by the app.
 function inspectDocument(text) {
-  if (typeof text !== 'string' || text.length > 1048576) throw new Error('Choose JSON up to 1 MiB.');
+  if (typeof text !== 'string' || new TextEncoder().encode(text).byteLength > 1048576) throw new Error('Choose JSON up to 1 MiB.');
   let value;
   try { value = JSON.parse(text); }
   catch (error) { throw new Error('Invalid JSON: ' + error.message); }

@@ -1,5 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
+let acceptedBudgetText = null, pendingJSON = false;
 let opened = false, baseline = '', dirty = false, busy = false, pendingCopy = null, budgetError = false;
 function todayISO() { const now = new Date(); return String(now.getFullYear()).padStart(4, '0') + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0'); }
 function status(text, error = false) { $('status').textContent = text; $('status').dataset.error = String(error); }
@@ -9,12 +10,20 @@ function validate(redrawBudget = true) {
   $('badge').textContent = dirty ? 'Unsaved changes' : 'Unchanged';
   pendingCopy = null; $('confirmed').hidden = true;
   budgetError = false; $('budget-error').hidden = true;
+  $('apply-json').hidden = !pendingJSON; $('discard-json').hidden = !pendingJSON;
   try {
+    if (pendingJSON) {
+      inspectDocument($('editor').value);
+      $('budget').hidden = true; $('save').disabled = true;
+      $('validation').textContent = 'Apply JSON edits to validate and record them as one change, or discard them.';
+      $('validation').dataset.error = 'false';
+      return;
+    }
     $('validation').textContent = inspectDocument($('editor').value).description + ' · Valid JSON';
     const value = JSON.parse($('editor').value);
-    if (value && value.format === 'penceful') parseBudget($('editor').value);
+    if (value && value.format === 'penceful') { parseBudget($('editor').value); acceptedBudgetText = $('editor').value; }
     if (redrawBudget && typeof renderBudget === 'function') renderBudget($('editor').value, todayISO, (text, redraw) => {
-      $('editor').value = text; validate(redraw); status('');
+      $('editor').value = text; acceptedBudgetText = text; validate(redraw); status('');
     }, message => { budgetError = true; $('save').disabled = true; $('budget-error').textContent = message + ' Correct the field before saving.'; $('budget-error').hidden = false; });
     $('validation').dataset.error = 'false'; $('save').disabled = busy;
   }
@@ -22,14 +31,15 @@ function validate(redrawBudget = true) {
 }
 function replace(text, name, isNew) {
   if (typeof resetBudgetView === 'function') resetBudgetView();
-  opened = true; baseline = isNew ? '' : text;
+  opened = true; baseline = isNew ? '' : text; pendingJSON = false;
+  const value = JSON.parse(text); acceptedBudgetText = value && value.format === 'penceful' ? text : null;
   $('editor').value = text; $('filename').value = name; $('workspace-title').textContent = name;
   $('file-save').hidden = false; $('file-menu').open = false;
   $('empty').hidden = true; $('document').hidden = false;
   validate();
 }
 function mayReplace() { return !dirty || window.confirm('Replace the unsaved changes in this tab? Save a JSON copy first if you want to keep them.'); }
-$('new').onclick = () => { if (!busy && mayReplace()) { replace(JSON.stringify(newBudget(todayISO()), null, 2) + '\n', 'budget.json', true); status(''); } };
+$('new').onclick = () => { if (!busy && mayReplace()) { replace(createBudgetText(todayISO()), 'budget.json', true); status(''); } };
 $('open').onclick = () => { if (!busy) $('file').click(); };
 $('file').onchange = async () => {
   const file = $('file').files[0];
@@ -44,10 +54,25 @@ $('file').onchange = async () => {
   } catch (error) { status(error.message + ' Your current document is unchanged.', true); }
   finally { busy = false; $('open').disabled = false; $('new').disabled = false; $('editor').readOnly = false; $('file').value = ''; updateSaveButton(); }
 };
-$('editor').addEventListener('input', () => { validate(); status(''); });
+$('editor').addEventListener('input', () => {
+  if (acceptedBudgetText !== null) pendingJSON = true;
+  status(''); validate();
+});
+$('apply-json').onclick = () => {
+  if (!pendingJSON || busy) return;
+  try {
+    inspectDocument($('editor').value);
+    const next = applyBudgetJSON(acceptedBudgetText, $('editor').value);
+    $('editor').value = next; acceptedBudgetText = next; pendingJSON = false; validate(); status('');
+  } catch (error) { $('save').disabled = true; status(error.message + ' Your edits are still in JSON; correct or discard them.', true); }
+};
+$('discard-json').onclick = () => {
+  if (!pendingJSON || busy) return;
+  $('editor').value = acceptedBudgetText; pendingJSON = false; validate(); status('JSON edits discarded.');
+};
 $('filename').addEventListener('input', () => { pendingCopy = null; $('confirmed').hidden = true; });
 $('save').onclick = async () => {
-  if (!opened || busy || budgetError) return;
+  if (!opened || busy || budgetError || pendingJSON) return;
   try {
     const text = inspectDocument($('editor').value).text;
     const value = JSON.parse(text); if (value && value.format === 'penceful') parseBudget(text);
@@ -80,7 +105,7 @@ function updateSaveButton() {
   try {
     inspectDocument($('editor').value); const value = JSON.parse($('editor').value);
     if (value && value.format === 'penceful') parseBudget($('editor').value);
-    $('save').disabled = busy || budgetError;
+    $('save').disabled = busy || budgetError || pendingJSON;
   } catch { $('save').disabled = true; }
 }
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

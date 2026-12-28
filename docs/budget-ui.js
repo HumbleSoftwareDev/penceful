@@ -31,12 +31,55 @@ function renderBudget(text, today, onChange, onError) {
   function refresh() { renderBudget(text, getToday, onChange, onError); }
   function change(mutate, redraw = true) {
     try {
-      const copy = parseBudget(text); mutate(copy);
-      const next = JSON.stringify(copy, null, 2) + '\n'; const checked = parseBudget(next);
+      const next = recordBudgetChange(text, mutate); const checked = parseBudget(next);
       onChange(next, redraw);
       if (!redraw) { text = next; budget = checked; month = budget.months.find(m => m.month === displayedMonth); today = getToday(); totals = budgetTotals(month, today); refreshNumbers(); }
     } catch (error) { onError(error.message); }
   }
+  const auditSummary = el('p', '', 'fine');
+  const historyDetails = el('details', undefined, 'budget-history');
+  const historyCaption = el('summary'), historyContent = el('div'); historyDetails.append(historyCaption, historyContent);
+  let historyLimit = 20, historyKey;
+  const localTime = value => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  const historyLabels = { regularBill: 'bill definition', month: 'period', regular: 'regular payment', weekly: 'weekly budget', saved: 'savings entry', borrowed: 'borrowing entry' };
+  const fieldLabels = { description: 'Description', amount: 'Amount', balance: 'Balance', weeklyAmount: 'Weekly amount', date: 'Due date', dueDay: 'Due day', paid: 'Paid', active: 'Active', nextPaymentDate: 'Next payment due', startDate: 'Period starts', endDate: 'Next payday' };
+  function historyValue(key, value) {
+    if (['amount', 'balance', 'weeklyAmount'].includes(key)) return money(value);
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    return value === null || value === '' ? 'None' : String(value);
+  }
+  function refreshHistory(force = false) {
+    const audit = budget.audit;
+    const key = audit ? audit.documentId + ':' + audit.events.length + ':' + audit.lastUpdatedAt : 'none';
+    if (!force && historyKey === key) return;
+    historyKey = key;
+    auditSummary.textContent = audit ? 'Last updated ' + localTime(audit.lastUpdatedAt) : 'Last updated unknown · history starts with your next edit.';
+    historyDetails.hidden = !audit;
+    if (!audit) return;
+    historyCaption.textContent = 'History (' + audit.events.length + ')'; historyContent.replaceChildren();
+    historyContent.append(el('p', (audit.origin === 'existing' ? 'History starts ' : 'Created ') + localTime(audit.startedAt) + (audit.origin === 'existing' ? '; earlier changes were not recorded. ' : '. ') + 'Previous values, including removed entries, stay in the saved file. Updates are recorded in this tab until you save.', 'fine'));
+    const list = el('ol');
+    for (const event of audit.events.slice(-historyLimit).reverse()) {
+      const item = el('li'), details = el('details');
+      details.append(el('summary', localTime(event.timestamp) + ' · ' + event.changes.length + (event.changes.length === 1 ? ' change' : ' changes')));
+      for (const change of event.changes) {
+        const data = change.after || change.before;
+        const name = data.description || (change.month ? label(change.month) : 'Unnamed bill');
+        const action = !change.before ? 'Added' : !change.after ? 'Removed' : change.target === 'regular' && change.before.paid !== change.after.paid ? (change.after.paid ? 'Marked paid' : 'Marked unpaid') : 'Updated';
+        details.append(el('p', action + ' ' + historyLabels[change.target] + ': ' + name));
+        for (const field of Object.keys(fieldLabels)) {
+          const old = change.before && change.before[field], next = change.after && change.after[field];
+          if (old === undefined && next === undefined || change.before && change.after && old === next) continue;
+          const description = !change.before ? historyValue(field, next) : !change.after ? historyValue(field, old) : historyValue(field, old) + ' → ' + historyValue(field, next);
+          details.append(el('p', fieldLabels[field] + ': ' + description, 'fine'));
+        }
+      }
+      item.append(details); list.append(item);
+    }
+    historyContent.append(list);
+    if (audit.events.length > historyLimit) historyContent.append(button('Show earlier changes', () => { historyLimit += 20; refreshHistory(true); }));
+  }
+  refreshHistory();
   const nav = el('div', undefined, 'month-nav');
   nav.append(button('Previous', () => { displayedMonth = shiftMonth(displayedMonth, -1); refresh(); }));
   const picker = el('input'); picker.type = 'month'; picker.value = displayedMonth; picker.setAttribute('aria-label', 'Budget month');
@@ -45,10 +88,10 @@ function renderBudget(text, today, onChange, onError) {
   root.append(el('h2', label(displayedMonth)));
   const period = el('details', undefined, 'period-controls');
   period.append(el('summary', 'Period'), nav);
-  if (value.version < 4) root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
+  if (value.version < 5) root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
   let month = budget.months.find(m => m.month === displayedMonth);
   if (!month) {
-    root.append(period, el('p', 'No entry for this month.'));
+    root.append(auditSummary, period, el('p', 'No entry for this month.'), historyDetails);
     root.append(button('Create this month', () => change(copy => {
       const next = newMonth(displayedMonth);
       const previous = copy.months.find(m => m.month === shiftMonth(displayedMonth, -1));
@@ -94,7 +137,7 @@ function renderBudget(text, today, onChange, onError) {
     const card = el('div'); const amountNode = el('strong', money(amount)); amounts.push(amountNode); card.append(el('span', title), amountNode); summary.append(card);
   }
   const daysNode = el('p', '', 'fine');
-  root.append(summary, daysNode, tabs, panels.overview, panels.entries);
+  root.append(summary, daysNode, auditSummary, tabs, panels.overview, panels.entries, historyDetails);
   function field(title, type, initial, handler, nonnegative = false) {
     const wrapper = el('label', title); const input = el('input'); input.type = type; input.value = initial;
     if (type === 'text') { input.inputMode = 'decimal'; input.autocomplete = 'off'; }
@@ -294,7 +337,7 @@ function renderBudget(text, today, onChange, onError) {
   }
   table('regular', 'Regular expenditure'); table('weekly', 'Weekly budgets'); table('saved', 'Money saved'); table('borrowed', 'Money owed to savings');
   refreshNumbers = () => {
-    refreshPayments();
+    refreshPayments(); refreshHistory();
     [totals.remaining, totals.perDay, totals.perWeek].forEach((amount, i) => { amounts[i].textContent = money(amount); });
     daysNode.textContent = today < month.startDate ? totals.days + ' days in period' : totals.days ? totals.days + ' days until payday' : 'Period ended';
     reserve.textContent = 'Unpaid: ' + money(totals.unpaid) + ' · Weekly: ' + money(totals.weeklyReserve) + ' · Savings: ' + money(totals.reserve);

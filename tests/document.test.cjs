@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const context = vm.createContext({});
+const context = vm.createContext({ TextEncoder,});
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/document.js'), 'utf8'), context);
 test('validate JSON for opening and saving without changing its exact contents', () => {
   const text = '{\n  "synthetic": "£ & <script>", "revision": 2\n}\n';
@@ -25,4 +25,9 @@ test('filenames cannot introduce paths or non-JSON extensions', () => {
 test('only loopback preview origins disable service-worker caching', () => {
   for (const hostname of ['localhost', '127.0.0.1', '[::1]']) assert.equal(context.isLocalPreview(hostname), true);
   for (const hostname of ['humblesoftwaredev.github.io', 'localhost.example.com', 'example.com']) assert.equal(context.isLocalPreview(hostname), false);
+});
+test('JSON size limit counts UTF-8 bytes so saved files can be reopened', () => {
+  const text = JSON.stringify('£'.repeat(524288));
+  assert.ok(text.length < 1048576);
+  assert.throws(() => context.inspectDocument(text), /1 MiB/);
 });

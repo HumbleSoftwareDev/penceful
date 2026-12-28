@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="style.css">
   <script src="document.js" defer></script>
   <script src="budget.js" defer></script>
+  <script src="audit.js" defer></script>
   <script src="budget-ui.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -39,6 +40,8 @@
         <details class="raw-json"><summary>JSON</summary>
         <label for="editor">JSON contents</label>
         <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="validation" aria-label="JSON contents"></textarea>
+        <button id="apply-json" hidden>Apply JSON edits</button>
+        <button id="discard-json" class="quiet" hidden>Discard JSON edits</button>
         <p id="validation" role="status"></p>
         </details>
       </div>

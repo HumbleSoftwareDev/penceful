@@ -12,7 +12,7 @@ From the repository root, run `python3 -m http.server 8000 --directory docs --bi
 
 Service-worker caching is disabled on loopback preview addresses so local edits load directly. If an earlier localhost preview still shows old controls, use the 127.0.0.1 address above: it has a separate origin and does not reuse localhost's old worker. The current app also unregisters its old worker when loaded on a preview origin. It does not delete documents, files or unrelated registrations. Offline testing belongs on the HTTPS deployment, where caching stays enabled.
 
-Run `node --test`; check site JavaScript with `node --check` for app.js, document.js, budget.js, budget-ui.js and sw.js in docs/. User reports the initial file workspace worked on Mac/phone and cursory local checks of the new monthly screen completed; detailed physical-device acceptance remains pending.
+Run `node --test`; check site JavaScript with `node --check` for app.js, document.js, budget.js, audit.js, budget-ui.js and sw.js in docs/. User reports the initial file workspace worked on Mac/phone and cursory local checks of the new monthly screen completed; detailed physical-device acceptance remains pending.
 
 ## Publish to GitHub Pages
 
@@ -51,7 +51,7 @@ Overdue dates stay reserved until you advance them; passing a payment date does 
 
 Do not leave the same item in Regular expenditure: both sections count toward reserves. Existing entries are not moved automatically. Weekly budget carry-forward remains deferred; active regular bill definitions carry into newly created months.
 
-New files use version 4. Version 1 files gain an empty weekly section; version 2 weekly entries gain blank next-payment dates; versions 1–3 gain empty regular bill definitions in memory. Their existing totals/entries are preserved. The first edit upgrades the saved copy. Keep the original until the new copy is verified. Older releases cannot read version 4. Unedited original file text remains intact. Weekly calculated amounts are not stored, so opening on a new day recalculates them; the open view also checks once per minute and on focus/visibility return without marking data dirty.
+New files use version 5. Version 1 files gain an empty weekly section; version 2 weekly entries gain blank next-payment dates; versions 1–3 gain empty regular bill definitions in memory. Their existing totals/entries are preserved. The first edit upgrades the saved copy. Keep the original until the new copy is verified. Older releases cannot read version 5. Unedited original file text remains intact. Weekly calculated amounts are not stored, so opening on a new day recalculates them; the open view also checks once per minute and on focus/visibility return without marking data dirty.
 
 Manual checks: add a synthetic weekly entry, verify its rounded-up reserve and the available total, edit the weekly amount, save/reopen, then remove it and confirm the reserve disappears. Check the new computed column/card on iPhone/iPad. For a repeatable date check use an ended or future period, or a period ending 10 days from today: a £70 weekly entry should show £140 reserved. Confirm old regular entries still appear after importing/editing a version 1 file. Browser/device behaviour remains unverified for this feature.
 
@@ -59,7 +59,7 @@ Manual checks: add a synthetic weekly entry, verify its rounded-up reserve and t
 
 Overview lists unpaid regular bills with read-only details. Tick a bill after it has come out; the reserve is released but the bank balance is not changed automatically. Expand Paid and untick to correct a mistake. Update the bank balance manually and save the JSON copy. Entries remains the place to add/edit/remove bills; changes there update the checklist too.
 
-Reminders use the existing recorded due date: Due soon means the next seven calendar days, Due today means today and Overdue means the date has passed. Later and undated bills remain visible. The checklist shows monthly payment snapshots. Reusable regular bill definitions are managed in Entries; annual file boundaries, audit history and weekly payment checkboxes remain pending.
+Reminders use the existing recorded due date: Due soon means the next seven calendar days, Due today means today and Overdue means the date has passed. Later and undated bills remain visible. The checklist shows monthly payment snapshots. Reusable regular bill definitions are managed in Entries; annual file boundaries and weekly payment checkboxes remain pending; History records payment ticks and corrections.
 
 Device check with fictional data: add dated/undated bills in Entries, tick one on Overview, verify available increases by its amount and the balance stays unchanged, expand Paid and reverse it, then save/reopen and inspect paid flags. Check phone/tablet layout, enlarged text and keyboard/VoiceOver focus after a row disappears. Automated tests cover state transitions, not actual rendering or native file behaviour.
 
@@ -71,4 +71,16 @@ Definitions store description, amount, optional due day (1–31) and Active. Cre
 
 Amount changes offer to update that bill in the current unpaid period too; paid/past/already-created future entries keep their recorded amounts. Description and due-day changes apply to newly created months. Uncheck Active to stop a bill appearing in new months; existing entries remain. Removing one month's entry does not deactivate its definition. Linked monthly due dates are read-only snapshots. Balance, weekly budgets, savings and borrowing are not carried forward by this feature.
 
-Manual acceptance: with fictional bills, make one recurring, create the next month, verify a single unpaid entry and its reminder date, accept/decline a definition amount change, check paid history, deactivate and create another month, then save/reopen the v4 file. Keep the original pre-upgrade file until verified. Device layout and picker/dialog behaviour still require actual checks.
+Manual acceptance: with fictional bills, make one recurring, create the next month, verify a single unpaid entry and its reminder date, accept/decline a definition amount change, check paid history, deactivate and create another month, then save/reopen the file. Keep the original pre-upgrade file until verified. Device layout and picker/dialog behaviour still require actual checks.
+
+## Audit history
+
+Last updated appears beneath the spending figures. Expand History to inspect timestamped changes and previous/new values; Show earlier changes reveals older events. The budget, opening baseline and history all stay in the same JSON file. Removed entries and old values remain in that file. History describes recorded actions, not independently verified bank transactions or completed file writes. Updates persist only after manual saving.
+
+Older files show an unknown last update until the first meaningful edit starts history; earlier changes are not invented. Opening, navigation, clock refresh and saving without changes add no events. New budget creation is recorded. Version 5 adds stable entry identities and audit metadata; keep the original older file until verifying the upgraded copy. Closing/reopening the deployed app online may be needed to activate the new cached release before opening v5 files.
+
+Budget JSON edits require Apply JSON edits or Discard JSON edits. While pending, budget controls are hidden and saving is blocked. Apply validates edits and records one event while preserving existing history. Leave audit metadata unchanged; new rows may omit entryId so the app assigns one. Ordinary non-budget JSON remains editable as before.
+
+The 1 MiB limit includes audit history and is measured in UTF-8 bytes. A change that exceeds the limit is refused without truncating history or replacing the accepted budget. A large existing file may need a future archive/migration workflow before audit can start; preserve its original copy. Yearly file rollover and general undo remain pending.
+
+Device acceptance with fictional data: edit a balance, tick/untick a bill, add/remove an entry and inspect History; navigate and verify no extra events; save/reopen and compare history. Try JSON Apply/Discard and cancelled saving. Check iPad/iPhone layout, large text and VoiceOver. Automated state tests do not establish actual browser/device behaviour.

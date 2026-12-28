@@ -10,13 +10,13 @@ function workspace(share = async () => {}) {
     if (!elements.has(id)) elements.set(id, { value: '', files: [], dataset: {}, textContent: '', hidden: true, addEventListener(type, handler) { this[type] = handler; }, focus() {}, click() {} });
     return elements.get(id);
   };
-  const context = vm.createContext({ document: { getElementById: get, addEventListener() {} }, window: { confirm: () => false, addEventListener() {}, setInterval() {} }, navigator: { canShare: () => true, share }, File });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/document.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/app.js'), 'utf8'), context);
+  const context = vm.createContext({ TextEncoder, document: { getElementById: get, addEventListener() {} }, window: { confirm: () => false, addEventListener() {}, setInterval() {} }, navigator: { canShare: () => true, share }, File });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/document.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/app.js'), 'utf8'), context);
   return { get, context };
 }
 test('invalid or cancelled replacement preserves unsaved text', async () => {
   const { get } = workspace();
-  get('new').onclick();
+  get('file').files = [{ name: 'synthetic.json', size: 2, text: async () => '{}' }]; await get('file').onchange();
   get('editor').value = '{"synthetic":3}'; get('editor').input();
   for (const text of ['{invalid', '{"other":4}']) {
     get('file').files = [{ name: 'synthetic.json', size: text.length, text: async () => text }];
@@ -28,7 +28,7 @@ test('invalid or cancelled replacement preserves unsaved text', async () => {
 test('save handoff alone does not clear unsaved state; explicit confirmation does', async () => {
   let sent;
   const { get } = workspace(async payload => { sent = payload.files[0]; });
-  get('new').onclick();
+  get('file').files = [{ name: 'synthetic.json', size: 2, text: async () => '{}' }]; await get('file').onchange();
   get('editor').value = '{"synthetic":7}\n'; get('editor').input();
   await get('save').onclick();
   assert.equal(await sent.text(), '{"synthetic":7}\n');
@@ -69,7 +69,7 @@ test('opening a budget closes file controls, while save confirmation reveals the
 test('opening and saving version 2 preserves original text until an edit upgrades it', async () => {
   let sent;
   const { get, context } = workspace(async payload => { sent = payload.files[0]; });
-  const old = context.newBudget('2027-01-10'); old.version = 2; delete old.regularBills;
+  const old = context.newBudget('2027-01-10'); old.version = 2; delete old.regularBills; delete old.audit;
   old.months[0].weekly = [{ description: 'Synthetic shopping', weeklyAmount: 7000 }];
   const original = JSON.stringify(old) + '\n';
   get('file').files = [{ name: 'synthetic.json', size: original.length, text: async () => original }];
@@ -81,8 +81,9 @@ test('opening and saving version 2 preserves original text until an edit upgrade
   const upgraded = context.parseBudget(original);
   upgraded.months[0].weekly[0].nextPaymentDate = '2027-01-18';
   get('editor').value = JSON.stringify(upgraded); get('editor').input();
+  get('apply-json').onclick();
   await get('save').onclick();
-  assert.equal(JSON.parse(await sent.text()).version, 4);
+  assert.equal(JSON.parse(await sent.text()).version, 5);
   assert.equal(JSON.parse(await sent.text()).months[0].weekly[0].nextPaymentDate, '2027-01-18');
 });
 test('recurring definitions and linked paid entries survive save and reopen with the same filename', async () => {
@@ -100,4 +101,35 @@ test('recurring definitions and linked paid entries survive save and reopen with
   assert.equal(reopened.regularBills[0].dueDay, 15);
   assert.equal(reopened.months[0].regular[0].billId, reopened.regularBills[0].id);
   assert.equal(reopened.months[0].regular[0].paid, true);
+});
+test('budget JSON edits require Apply, append one event and survive saved-copy confirmation unchanged', async () => {
+  let sent;
+  const { get } = workspace(async payload => { sent = payload.files[0]; });
+  get('new').onclick();
+  const b = JSON.parse(get('editor').value); const count = b.audit.events.length;
+  b.months[0].balance = 25000;
+  get('editor').value = JSON.stringify(b); get('editor').input();
+  assert.equal(get('save').disabled, true);
+  assert.equal(get('apply-json').hidden, false);
+  await get('save').onclick(); assert.equal(sent, undefined);
+  get('apply-json').onclick();
+  const applied = get('editor').value;
+  assert.equal(JSON.parse(applied).audit.events.length, count + 1);
+  assert.equal(get('save').disabled, false);
+  await get('save').onclick(); get('confirmed').onclick();
+  assert.equal(await sent.text(), applied);
+  assert.equal(get('editor').value, applied);
+  assert.equal(get('badge').textContent, 'Unchanged');
+});
+test('invalid or history-changing JSON edits remain recoverable and can be discarded', () => {
+  const { get } = workspace(); get('new').onclick();
+  const original = get('editor').value;
+  get('editor').value = '{invalid'; get('editor').input();
+  assert.equal(get('save').disabled, true);
+  get('discard-json').onclick(); assert.equal(get('editor').value, original);
+  const b = JSON.parse(original); b.audit.events[0].timestamp = '2020-01-01T00:00:00.000Z';
+  const edited = JSON.stringify(b); get('editor').value = edited; get('editor').input(); get('apply-json').onclick();
+  assert.equal(get('editor').value, edited);
+  assert.equal(get('save').disabled, true);
+  get('discard-json').onclick(); assert.equal(get('editor').value, original);
 });

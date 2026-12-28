@@ -13,8 +13,8 @@ class Element {
 }
 function setup(customize = () => {}) {
   const root = new Element('section');
-  const context = vm.createContext({ document: { getElementById: () => root, createElement: tag => new Element(tag) }, window: { confirm: () => true } });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/budget-ui.js'), 'utf8'), context);
+  const context = vm.createContext({ TextEncoder, document: { getElementById: () => root, createElement: tag => new Element(tag) }, window: { confirm: () => true } });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/budget-ui.js'), 'utf8'), context);
   let today = '2027-01-10';
   let value = context.newBudget(today); value.months[0].regular.push({ date: '', description: 'Synthetic bill', amount: 1000, paid: false });
   customize(value);
@@ -296,4 +296,17 @@ test('new bill definitions can be added to a month explicitly and deactivated wi
   assert.equal(ui.value().months[1].regular.length, 0);
   assert.equal(ui.value().months[0].regular.length, 2);
   assert.equal(ui.context.parseBudget(JSON.stringify(ui.value())).regularBills[0].active, false);
+});
+test('history displays safe before/after details and navigation or clock refresh adds no events', () => {
+  const ui = setup();
+  const tick = ui.all().find(node => node.id === 'payment-unpaid-0'); tick.checked = true; tick.onchange();
+  assert.equal(ui.value().audit.events.length, 1);
+  assert.ok(ui.all().some(node => node.textContent === 'Marked paid regular payment: Synthetic bill'));
+  const history = ui.all().find(node => node.className === 'budget-history');
+  assert.equal(history.hidden, false);
+  const before = JSON.stringify(ui.value());
+  ui.setToday('2027-01-11');
+  ui.all().find(node => node.id === 'budget-tab-entries').onclick();
+  ui.all().find(node => node.textContent === 'Next').onclick();
+  assert.equal(JSON.stringify(ui.value()), before);
 });

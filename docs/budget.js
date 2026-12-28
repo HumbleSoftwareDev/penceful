@@ -44,7 +44,7 @@ function suggestedMonth(today) {
   dateNumber(today); const key = today.slice(0, 7);
   return today >= lastWeekday(key) ? shiftMonth(key, 1) : key;
 }
-function newBudget(today) { return { format: 'penceful', version: 4, currency: 'GBP', regularBills: [], months: [newMonth(suggestedMonth(today))] }; }
+function newBudget(today) { return { format: 'penceful', version: 5, currency: 'GBP', regularBills: [], audit: null, months: [newMonth(suggestedMonth(today))] }; }
 function rejectDuplicateKeys(text) {
   // JSON.parse has already checked grammar. Scan string tokens and container
   // boundaries to detect duplicate keys that parsing would silently discard.
@@ -69,8 +69,8 @@ function rejectDuplicateKeys(text) {
 function parseBudget(text) {
   const budget = JSON.parse(text);
   rejectDuplicateKeys(text);
-  exactKeys(budget, budget && budget.version === 4 ? ['format', 'version', 'currency', 'regularBills', 'months'] : ['format', 'version', 'currency', 'months']);
-  if (budget.format !== 'penceful' || ![1, 2, 3, 4].includes(budget.version) || budget.currency !== 'GBP' || !Array.isArray(budget.months) || budget.months.length > 1200) throw new Error('Unsupported Penceful budget format or version.');
+  exactKeys(budget, budget && budget.version === 5 ? ['format', 'version', 'currency', 'regularBills', 'audit', 'months'] : budget && budget.version === 4 ? ['format', 'version', 'currency', 'regularBills', 'months'] : ['format', 'version', 'currency', 'months']);
+  if (budget.format !== 'penceful' || ![1, 2, 3, 4, 5].includes(budget.version) || budget.currency !== 'GBP' || !Array.isArray(budget.months) || budget.months.length > 1200) throw new Error('Unsupported Penceful budget format or version.');
   if (budget.version < 4) budget.regularBills = [];
   if (!Array.isArray(budget.regularBills) || budget.regularBills.length > 1000) throw new Error('Too many regular bill definitions.');
   const billIds = new Set();
@@ -92,7 +92,9 @@ function parseBudget(text) {
     for (const kind of ['regular', 'saved', 'borrowed', 'weekly']) {
       if (!Array.isArray(m[kind]) || m[kind].length > 1000) throw new Error('Too many rows in this month.');
       for (const row of m[kind]) {
-        exactKeys(row, kind === 'regular' ? (budget.version === 4 && Object.hasOwn(row || {}, 'billId') ? ['description', 'date', 'amount', 'paid', 'billId'] : ['description', 'date', 'amount', 'paid']) : kind === 'weekly' ? (budget.version >= 3 ? ['description', 'weeklyAmount', 'nextPaymentDate'] : ['description', 'weeklyAmount']) : ['description', 'amount']);
+        const hasEntryId = budget.version === 5 && Object.hasOwn(row || {}, 'entryId');
+        const rowKeys = kind === 'regular' ? (budget.version >= 4 && Object.hasOwn(row || {}, 'billId') ? ['description', 'date', 'amount', 'paid', 'billId'] : ['description', 'date', 'amount', 'paid']) : kind === 'weekly' ? (budget.version >= 3 ? ['description', 'weeklyAmount', 'nextPaymentDate'] : ['description', 'weeklyAmount']) : ['description', 'amount'];
+        exactKeys(row, hasEntryId ? rowKeys.concat('entryId') : rowKeys);
         if (typeof row.description !== 'string' || row.description.length > 300) throw new Error('Descriptions must be text up to 300 characters.');
         pennies(kind === 'weekly' ? row.weeklyAmount : row.amount);
         if (kind === 'weekly') {
@@ -113,7 +115,9 @@ function parseBudget(text) {
   }
   const periods = budget.months.slice().sort((a, b) => a.startDate.localeCompare(b.startDate));
   for (let i = 1; i < periods.length; i++) if (periods[i].startDate < periods[i - 1].endDate) throw new Error('Budget periods overlap; check their payday dates.');
-  budget.version = 4;
+  if (budget.version < 5) budget.audit = null;
+  budget.version = 5;
+  validateBudgetAudit(budget);
   return budget;
 }
 function selectMonth(budget, today) {
