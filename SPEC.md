@@ -72,6 +72,9 @@ Data design candidates include integer minor currency units, explicit currency, 
 
 ## Living TODO list
 
+- [x] Fix test source paths (2026-12-28): user reports all tests fail in VS Code Test Explorer but pass in terminal. Reproduced all-suite ENOENT failures when launched from tests/ because source reads depended on the working directory. Resolve docs/ sources relative to each test file using __dirname instead; no application changes. All 30 tests pass both from repository root and tests/ under Node v24.18.0; diff check passes.
+- [x] User confirms VS Code Test Explorer passes after the source-path fix (2026-12-28).
+
 - [x] Status-first layout (2026-12-28), following user feedback that file controls and period selection occupy too much of mobile: show month and available/daily/weekly figures before tabs on every platform. Keep daily/weekly side by side on phones. Collapse open/new/filename/save under File and navigation/payday dates under Period; keep balance editable on Overview, unsaved badge/errors visible and reveal saved-copy confirmation after save. File controls close after successful open/new. Manual JSON opening remains required on fresh sessions; no persistence change. Cache version bumped. Full suite 30 tests passes; JavaScript syntax/diff checks pass. No browser/device rendering verified.
 - [ ] Check status-first screen on iPhone portrait, iPad and Mac with synthetic data: figures visible without scrolling after opening, File open/save/confirmation usable, Period navigation/date edits accessible, warnings visible and enlarged text without overflow. Ask user for physical-device results.
 

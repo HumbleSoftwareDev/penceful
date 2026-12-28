@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 // DOM/OS shims check application state only, not browser picker/share behaviour.
 function workspace(share = async () => {}) {
@@ -10,7 +11,7 @@ function workspace(share = async () => {}) {
     return elements.get(id);
   };
   const context = vm.createContext({ document: { getElementById: get, addEventListener() {} }, window: { confirm: () => false, addEventListener() {}, setInterval() {} }, navigator: { canShare: () => true, share }, File });
-  vm.runInContext(fs.readFileSync('docs/document.js', 'utf8') + '\n' + fs.readFileSync('docs/budget.js', 'utf8') + '\n' + fs.readFileSync('docs/app.js', 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/document.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/app.js'), 'utf8'), context);
   return { get, context };
 }
 test('invalid or cancelled replacement preserves unsaved text', async () => {

@@ -1,9 +1,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 const context = vm.createContext({});
-vm.runInContext(fs.readFileSync('docs/document.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/document.js'), 'utf8'), context);
 test('validate JSON for opening and saving without changing its exact contents', () => {
   const text = '{\n  "synthetic": "£ & <script>", "revision": 2\n}\n';
   assert.equal(context.inspectDocument(text).text, text);

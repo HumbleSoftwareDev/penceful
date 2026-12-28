@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 // Exercises callbacks and displayed state only; these shims do not prove browser layout.
 class Element {
@@ -12,7 +13,7 @@ class Element {
 function setup() {
   const root = new Element('section');
   const context = vm.createContext({ document: { getElementById: () => root, createElement: tag => new Element(tag) }, window: { confirm: () => true } });
-  vm.runInContext(fs.readFileSync('docs/budget.js', 'utf8') + '\n' + fs.readFileSync('docs/budget-ui.js', 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/budget-ui.js'), 'utf8'), context);
   let today = '2027-01-10';
   let value = context.newBudget(today); value.months[0].regular.push({ date: '', description: 'Synthetic bill', amount: 1000, paid: false });
   const errors = [];

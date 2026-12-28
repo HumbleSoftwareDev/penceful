@@ -1,9 +1,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 const c = vm.createContext({});
-vm.runInContext(fs.readFileSync('docs/budget.js', 'utf8'), c);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8'), c);
 test('remaining excludes paid bills and reserves savings net of borrowing', () => {
   const m = c.newMonth('2027-01');
   m.balance = 150000;
