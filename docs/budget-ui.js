@@ -86,15 +86,23 @@ function renderBudget(text, today, onChange, onError) {
   const tableTotals = {};
   function table(kind, heading) {
     const section = el('section', undefined, 'budget-table'); section.append(el('h3', heading));
-    const wrap = el('div', undefined, 'table-scroll'); const table = el('table'); const header = el('tr');
+    const wrap = el('div', undefined, 'table-scroll'); const table = el('table', undefined, kind === 'regular' ? 'regular-table' : 'reserve-table'); const header = el('tr');
+    table.setAttribute('role', 'table'); table.setAttribute('aria-label', heading);
+    header.setAttribute('role', 'row');
+    const columnClass = name => ({ 'Due date': 'entry-date', Description: 'entry-description', 'Amount (£)': 'entry-amount', Amount: 'entry-amount', Paid: 'entry-paid', '': 'entry-actions' })[name];
     const headings = kind === 'regular' ? ['Due date', 'Description', 'Amount (£)', 'Paid', ''] : ['Description', 'Amount (£)', ''];
-    for (const title of headings) { const th = el('th', title); th.scope = 'col'; header.append(th); }
+    for (const title of headings) { const th = el('th', title, columnClass(title)); th.scope = 'col'; th.setAttribute('role', 'columnheader'); header.append(th); }
     const thead = el('thead'); thead.append(header); const body = el('tbody');
+    thead.setAttribute('role', 'rowgroup'); body.setAttribute('role', 'rowgroup');
     month[kind].forEach((row, index) => {
       const tr = el('tr');
+      tr.setAttribute('role', 'row');
       function cellInput(name, type, initial, handler) {
-        const td = el('td'); const input = el('input'); input.type = type;
+        const td = el('td', undefined, columnClass(name)); const input = el('input'); input.type = type;
+        td.setAttribute('role', 'cell');
         if (type === 'checkbox') input.checked = initial; else input.value = initial;
+        input.id = 'budget-' + kind + '-' + index + '-' + columnClass(name);
+        const caption = el('label', name === 'Amount' ? 'Amount (£)' : name, 'entry-label'); caption.htmlFor = input.id;
         input.setAttribute('aria-label', heading + ' row ' + (index + 1) + ': ' + name);
         if (name === 'Amount') input.inputMode = 'decimal';
         if (name === 'Description') input.maxLength = 300;
@@ -102,14 +110,14 @@ function renderBudget(text, today, onChange, onError) {
           try { handler(input); } catch (error) { onError(error.message); }
         };
         if (name === 'Amount') clearZeroOnFocus(input);
-        td.append(input); tr.append(td);
+        td.append(caption, input); tr.append(td);
       }
       const update = (name, value) => updateMonth(m => { m[kind][index][name] = value; });
       if (kind === 'regular') cellInput('Due date', 'date', row.date, input => update('date', input.value));
       cellInput('Description', 'text', row.description, input => update('description', input.value));
       cellInput('Amount', 'text', (row.amount / 100).toFixed(2), input => { const amount = parseMoney(input.value); if (amount < 0) throw new Error('Row amounts must not be negative.'); update('amount', amount); });
       if (kind === 'regular') cellInput('Paid', 'checkbox', row.paid, input => update('paid', input.checked));
-      const remove = el('td'); const removeButton = button('Remove', () => {
+      const remove = el('td', undefined, 'entry-actions'); remove.setAttribute('role', 'cell'); const removeButton = button('Remove', () => {
         if (window.confirm('Remove this ' + heading.toLowerCase() + ' row?')) updateMonth(m => { m[kind].splice(index, 1); }, true);
       });
       removeButton.setAttribute('aria-label', 'Remove ' + heading + ' row ' + (index + 1)); remove.append(removeButton); tr.append(remove); body.append(tr);
