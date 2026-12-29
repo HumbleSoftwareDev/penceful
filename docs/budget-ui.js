@@ -142,7 +142,7 @@ function renderBudget(text, today, onChange, onError) {
   }
   const compactDays = el('div', undefined, 'summary-days');
   const compactDaysLabel = el('span'); const compactDaysNumber = el('strong');
-  compactDays.append(compactDaysLabel, compactDaysNumber); summary.children[0].append(compactDays);
+  compactDays.append(compactDaysLabel, compactDaysNumber); summary.append(compactDays);
   const daysNode = el('p', '', 'fine period-days');
   const meta = el('div', undefined, 'budget-meta'); meta.append(daysNode, auditSummary);
   const alerts = el('div', undefined, 'budget-alerts');

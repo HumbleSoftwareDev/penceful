@@ -157,6 +157,9 @@ test('compact payday count refreshes with the calendar without editing the budge
   const ui = setup();
   const saved = JSON.stringify(ui.value());
   const days = ui.all().find(node => node.className === 'summary-days');
+  const summary = ui.root.children.find(node => node.className === 'budget-summary');
+  assert.ok(summary.children.includes(days));
+  assert.ok(!summary.children[0].children.includes(days));
   const end = ui.value().months[0].endDate;
   ui.setToday(end.slice(0, 8) + String(Number(end.slice(8)) - 1).padStart(2, '0'));
   assert.equal(days.children[0].textContent, 'Days until payday');

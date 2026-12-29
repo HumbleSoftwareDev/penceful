@@ -74,7 +74,7 @@ main, .workspace, #document, #budget, .filename, .period-fields > label, .budget
 .budget-summary strong { font-size: clamp(1.5rem, 3vw, 2.2rem); line-height: 1.1; font-weight: 650; letter-spacing: -.045em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .budget-summary > div:first-child strong { font-size: clamp(2rem, 4vw, 2.75rem); }
 .budget-summary > div[data-negative=true] { background: var(--error); }
-.summary-days { display: none; }
+.budget-summary > .summary-days { display: none; }
 .budget-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem .75rem; padding-block: .55rem; }
 .budget-meta p { margin: 0; font-size: .75rem; }
 .budget-tabs { display: flex; gap: .25rem; background: #e2e7e4; padding: .25rem; border-radius: 12px; margin-block: .2rem .85rem; }
@@ -195,9 +195,8 @@ textarea { display: block; width: 100%; min-height: 260px; resize: vertical; mar
   .period-controls .month-nav button:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 1024px) {
-  .budget-summary > div:first-child { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .budget-summary > div:first-child > span, .budget-summary > div:first-child > strong { grid-column: 1; }
-  .summary-days { display: flex; flex-direction: column; gap: .35rem; grid-column: 2; grid-row: 1 / span 2; align-self: stretch; justify-content: center; text-align: right; min-width: 0; }
+  .budget-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .budget-summary > .summary-days { display: flex; grid-column: 2; grid-row: 1; }
   .budget-meta .period-days { display: none; }
 }
 /* Labelled editing cards prevent narrow date/amount controls overlapping. */
@@ -216,9 +215,8 @@ textarea { display: block; width: 100%; min-height: 260px; resize: vertical; mar
   .budget-table .entry-actions button { width: auto; align-self: end; padding-inline: 1rem; }
 }
 @media (max-width: 650px) {
-  .budget-summary { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .5rem; }
+  .budget-summary { gap: .5rem; }
   .budget-summary > div { padding: .75rem .9rem; border-radius: 12px; }
-  .budget-summary > div:first-child { grid-column: 1 / -1; }
   .budget-summary strong { font-size: clamp(1.1rem, 6vw, 1.65rem); }
   .budget-summary > div:first-child strong { font-size: clamp(1.8rem, 10vw, 2.3rem); }
   .period-fields, .bill-definition { grid-template-columns: minmax(0, 1fr); }
