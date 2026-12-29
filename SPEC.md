@@ -141,6 +141,9 @@ The regular-bill checklist, reusable definitions, same-file audit and reviewed y
 
 ## Living TODO list
 
+- [x] Ocean blue palette (2026-12-29): user selected blue after comparing blue/teal/indigo mockups. Apply pale blue-grey background, white surfaces, rich blue spending card/buttons, pale blue payday card and blue selected tabs/controls. Use matching navy surfaces and lighter blue text accents in dark appearance. Keep red errors and amber due-today/due-soon reminders distinct. Cache version bumped. All 83 Node tests, service-worker syntax and diff checks pass; native browser/device appearance remains unverified.
+- [ ] Check the blue palette on iPhone/iPad in light/dark appearance using fictional data: spending/payday cards, selected tabs, Save, inputs, due badges, negative spending and keyboard focus remain readable. Report results before marking device appearance verified.
+
 - [x] Compact payday summary (2026-12-29), corrected following user clarification: at widths up to 1024px, show the day count in its own card beside the available spending card, with daily/weekly cards below, and hide the smaller countdown. Keep desktop presentation and existing period-day calculation; future periods say Days in period and ended periods show zero/Period ended. Preserve last-updated feedback. Bump application cache. Node suite passes (83 tests), JavaScript syntax and diff checks pass; browser/device layout not verified in this increment.
 - [ ] Verify compact summary on iPhone/iPad with a fictional budget: available amount and days have separate side-by-side cards, smaller countdown is absent, last-updated feedback remains, and portrait/landscape plus enlarged text have no overlap. Report results.
 

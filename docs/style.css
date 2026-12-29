@@ -1,23 +1,23 @@
 :root {
   font: 100%/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #202d2b;
-  background: #f2f4f3;
+  color: #202b3d;
+  background: #f1f5fb;
   color-scheme: light dark;
   --surface: #fff;
-  --input: #f8faf9;
-  --input-border: #7e9486;
-  --line: #dbe3df;
-  --muted: #5d6b65;
-  --accent: #21664c;
-  --accent-text: #21664c;
-  --soft: #e8f0eb;
-  --summary-background: #173f34;
-  --summary-text: #e2f1e9;
+  --input: #f8faff;
+  --input-border: #7b8fae;
+  --line: #d7e0ed;
+  --muted: #566780;
+  --accent: #005fcc;
+  --accent-text: #005fcc;
+  --soft: #e2edff;
+  --summary-background: #005fcc;
+  --summary-text: #fff;
   --error: #a33333;
   --error-soft: #fbecea;
   --warning: #815514;
   --warning-soft: #fcf1db;
-  --shadow: 0 2px 8px #173f3407;
+  --shadow: 0 2px 8px #17345f07;
   -webkit-text-size-adjust: 100%;
 }
 * { box-sizing: border-box; }
@@ -36,7 +36,7 @@ button {
 button:hover { border-color: var(--accent); background: var(--soft); }
 button:disabled { opacity: .5; cursor: default; }
 .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-.primary:hover { background: var(--summary-background); color: #fff; }
+.primary:hover { background: #004da6; color: #fff; }
 .quiet { background: transparent; font-size: .9rem; font-weight: 500; }
 :focus-visible { outline: 3px solid #b67b25; outline-offset: 3px; }
 [hidden] { display: none !important; }
@@ -74,12 +74,12 @@ main, .workspace, #document, #budget, .filename, .period-fields > label, .budget
 .budget-summary strong { font-size: clamp(1.5rem, 3vw, 2.2rem); line-height: 1.1; font-weight: 650; letter-spacing: -.045em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .budget-summary > div:first-child strong { font-size: clamp(2rem, 4vw, 2.75rem); }
 .budget-summary > div[data-negative=true] { background: var(--error); }
-.budget-summary > .summary-days { display: none; }
+.budget-summary > .summary-days { display: none; background: var(--soft); }
 .budget-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem .75rem; padding-block: .55rem; }
 .budget-meta p { margin: 0; font-size: .75rem; }
-.budget-tabs { display: flex; gap: .25rem; background: #e2e7e4; padding: .25rem; border-radius: 12px; margin-block: .2rem .85rem; }
+.budget-tabs { display: flex; gap: .25rem; background: var(--soft); padding: .25rem; border-radius: 12px; margin-block: .2rem .85rem; }
 .budget-tabs button { flex: 1; min-width: 0; border-color: transparent; background: transparent; padding-block: .45rem; font-size: .9rem; color: var(--muted); }
-.budget-tabs button[aria-selected=true] { color: inherit; background: var(--surface); border-color: var(--line); box-shadow: 0 1px 4px #172d2910; }
+.budget-tabs button[aria-selected=true] { color: var(--accent-text); background: var(--surface); border-color: var(--line); box-shadow: 0 1px 4px #17345f10; }
 /* Overview keeps the routine balance control close to the checklist. */
 #budget-panel-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; align-items: start; }
 .payment-checklist, .overview-balance, .reserve-line, .period-controls { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); min-width: 0; }
@@ -98,7 +98,7 @@ main, .workspace, #document, #budget, .filename, .period-fields > label, .budget
 .payment-date { font-size: .75rem; font-weight: 400; color: var(--muted); }
 .payment-reminder { justify-self: end; border-radius: 5px; padding: .1rem .35rem; font-size: .7rem; background: var(--soft); color: var(--accent-text); text-align: center; }
 .payment-reminder[data-state="Overdue"] { background: var(--error-soft); color: var(--error); }
-.payment-reminder[data-state="Due today"] { background: var(--warning-soft); color: var(--warning); }
+.payment-reminder[data-state="Due today"], .payment-reminder[data-state="Due soon"] { background: var(--warning-soft); color: var(--warning); }
 .paid-payments { border-top: 1px solid var(--line); margin-top: .25rem; }
 .paid-payments .payment-description { color: var(--muted); }
 .payments-empty { margin-block: .75rem; color: var(--muted); font-size: .875rem; }
@@ -233,8 +233,7 @@ textarea { display: block; width: 100%; min-height: 260px; resize: vertical; mar
   .table-total { justify-self: start; }
 }
 @media (prefers-color-scheme: dark) {
-  :root { color: #e3ebe6; background: #111a17; --surface: #1c2822; --input: #15201a; --input-border: #5e7a68; --line: #35473c; --muted: #acbdb1; --accent: #347955; --accent-text: #a4dbc0; --soft: #293b30; --summary-background: #1d503b; --summary-text: #deefe4; --error: #ffb4ab; --error-soft: #392523; --warning: #f0cd8a; --warning-soft: #392f1e; --shadow: none; }
-  .budget-tabs { background: #0e1712; }
+  :root { color: #e5edfa; background: #101824; --surface: #1b2738; --input: #142031; --input-border: #617b9e; --line: #354862; --muted: #adbed6; --accent: #0068dc; --accent-text: #9ac6ff; --soft: #243c5b; --summary-background: #0055b8; --summary-text: #fff; --error: #ffb4ab; --error-soft: #392523; --warning: #f0cd8a; --warning-soft: #392f1e; --shadow: none; }
   .budget-summary > div[data-negative=true] { background: #743731; }
 }
 @media (forced-colors: active) {
