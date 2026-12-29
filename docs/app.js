@@ -83,7 +83,8 @@ $('save').onclick = async () => {
     const file = new File([text], name, { type: 'application/json' });
     busy = true; $('save').disabled = true; pendingCopy = null; $('confirmed').hidden = true;
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: name });
+      // Extra share metadata can become another item in iOS Save to Files.
+      await navigator.share({ files: [file] });
     } else {
       const url = URL.createObjectURL(file);
       const link = document.createElement('a'); link.href = url; link.download = name;

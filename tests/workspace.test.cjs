@@ -37,6 +37,19 @@ test('save handoff alone does not clear unsaved state; explicit confirmation doe
   get('confirmed').onclick();
   assert.equal(get('badge').textContent, 'Unchanged');
 });
+test('save shares only one named JSON file without additional share items', async () => {
+  let sent;
+  const { get } = workspace(async payload => { sent = payload; });
+  const text = '{"synthetic":7}\n';
+  get('file').files = [{ name: 'synthetic.json', size: text.length, text: async () => text }];
+  await get('file').onchange();
+  await get('save').onclick();
+  assert.deepEqual(Object.keys(sent), ['files']);
+  assert.equal(sent.files.length, 1);
+  assert.equal(sent.files[0].name, 'synthetic.json');
+  assert.equal(sent.files[0].type, 'application/json');
+  assert.equal(await sent.files[0].text(), text);
+});
 test('cancelled share preserves the unsaved document', async () => {
   const { get } = workspace(async () => { const error = new Error('cancelled'); error.name = 'AbortError'; throw error; });
   get('new').onclick();
