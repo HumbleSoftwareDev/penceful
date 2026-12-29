@@ -141,6 +141,9 @@ The regular-bill checklist, reusable definitions, same-file audit and reviewed y
 
 ## Living TODO list
 
+- [x] Compact payday summary (2026-12-29): at widths up to 1024px, show the day count beside the available amount inside the spending card and hide the smaller countdown below it. Keep desktop presentation and existing period-day calculation; future periods say Days in period and ended periods show zero/Period ended. Preserve last-updated feedback. Bump application cache. Node suite passes (83 tests), JavaScript syntax and diff checks pass; browser/device layout not verified in this increment.
+- [ ] Verify compact summary on iPhone/iPad with a fictional budget: amount and days sit side by side, smaller countdown is absent, last-updated feedback remains, and portrait/landscape plus enlarged text have no overlap. Report results.
+
 - [x] File-only sharing correction (2026-12-29): user screenshot shows iPhone Save to Files displaying “2 Items”, alongside reported numbered duplicates. Remove the title from the Web Share payload so the app sends only one named JSON file; extra metadata is a suspected cause of the second item. Bump shell cache and add a regression test for file-only payload, filename, MIME type and exact contents. This does not establish native replacement behaviour or direct overwrite access.
 - [ ] Verify file-only Save on iPhone/iPad using a fictional file: after publication and cache refresh, open/edit/save, choose Save to Files, check that one filename replaces “2 Items”, save into the same folder/name and report whether Files offers Replace or still creates a numbered duplicate. Cancel replacement first to check edits remain, then save/reopen and inspect contents before confirming. Retain existing files/backups. Mac share-sheet save problem remains unresolved and needs an explicit download route separately.
 

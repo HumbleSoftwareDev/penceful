@@ -140,7 +140,10 @@ function renderBudget(text, today, onChange, onError) {
   for (const [title, amount] of [['Available to spend', totals.remaining], ['Per day', totals.perDay], ['Per week', totals.perWeek]]) {
     const card = el('div'); const amountNode = el('strong', money(amount)); amounts.push(amountNode); card.append(el('span', title), amountNode); summary.append(card);
   }
-  const daysNode = el('p', '', 'fine');
+  const compactDays = el('div', undefined, 'summary-days');
+  const compactDaysLabel = el('span'); const compactDaysNumber = el('strong');
+  compactDays.append(compactDaysLabel, compactDaysNumber); summary.children[0].append(compactDays);
+  const daysNode = el('p', '', 'fine period-days');
   const meta = el('div', undefined, 'budget-meta'); meta.append(daysNode, auditSummary);
   const alerts = el('div', undefined, 'budget-alerts');
   root.append(summary, meta, alerts, tabs, panels.overview, panels.entries, historyDetails);
@@ -354,6 +357,8 @@ function renderBudget(text, today, onChange, onError) {
     summary.children[0].setAttribute('data-negative', String(totals.remaining < 0));
     [totals.remaining, totals.perDay, totals.perWeek].forEach((amount, i) => { amounts[i].textContent = money(amount); });
     daysNode.textContent = today < month.startDate ? totals.days + ' days in period' : totals.days ? totals.days + ' days until payday' : 'Period ended';
+    compactDaysLabel.textContent = today < month.startDate ? 'Days in period' : totals.days ? 'Days until payday' : 'Period ended';
+    compactDaysNumber.textContent = String(totals.days);
     reserve.textContent = 'Unpaid: ' + money(totals.unpaid) + ' · Weekly: ' + money(totals.weeklyReserve) + ' · Savings: ' + money(totals.reserve);
     reserveWarning.hidden = totals.reserve >= 0;
     tableTotals.regular.textContent = 'Unpaid total: ' + money(totals.unpaid);

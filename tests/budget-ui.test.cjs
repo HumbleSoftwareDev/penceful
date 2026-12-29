@@ -153,6 +153,19 @@ test('spending status precedes tabs while period navigation is collapsed', () =>
   balance.value = '100.00'; balance.onchange();
   assert.equal(ui.root.children[summary].children[0].children[1].textContent, '£90.00');
 });
+test('compact payday count refreshes with the calendar without editing the budget', () => {
+  const ui = setup();
+  const saved = JSON.stringify(ui.value());
+  const days = ui.all().find(node => node.className === 'summary-days');
+  const end = ui.value().months[0].endDate;
+  ui.setToday(end.slice(0, 8) + String(Number(end.slice(8)) - 1).padStart(2, '0'));
+  assert.equal(days.children[0].textContent, 'Days until payday');
+  assert.equal(days.children[1].textContent, '1');
+  ui.setToday(end);
+  assert.equal(days.children[0].textContent, 'Period ended');
+  assert.equal(days.children[1].textContent, '0');
+  assert.equal(JSON.stringify(ui.value()), saved);
+});
 test('weekly next-payment dates update reserves, survive redraw and do not auto-advance', () => {
   const ui = setup();
   const weekly = () => ui.all().find(node => node.tag === 'section' && node.children.some(child => child.tag === 'h3' && child.textContent === 'Weekly budgets'));
