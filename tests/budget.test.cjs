@@ -3,12 +3,22 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const c = vm.createContext({ TextEncoder,});
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/yearly.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8'), c);
+const c = vm.createContext({ TextEncoder });
+vm.runInContext(
+  fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.join(__dirname, '../docs/yearly.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8'),
+  c,
+);
 test('remaining excludes paid bills and reserves savings net of borrowing', () => {
   const m = c.newMonth('2027-01');
   m.balance = 150000;
-  m.regular = [{ description: 'Fictional unpaid bill', date: '', amount: 30000, paid: false }, { description: 'Fictional paid bill', date: '', amount: 20000, paid: true }];
+  m.regular = [
+    { description: 'Fictional unpaid bill', date: '', amount: 30000, paid: false },
+    { description: 'Fictional paid bill', date: '', amount: 20000, paid: true },
+  ];
   m.saved = [{ description: 'Fictional reserve', amount: 100000 }];
   m.borrowed = [{ description: 'Fictional borrowing', amount: 20000 }];
   const result = c.budgetTotals(m, '2027-01-20');
@@ -16,20 +26,26 @@ test('remaining excludes paid bills and reserves savings net of borrowing', () =
   assert.equal(result.reserve, 80000);
   assert.equal(result.remaining, 40000);
   const before = result.remaining;
-  m.balance -= 30000; m.regular[0].paid = true;
+  m.balance -= 30000;
+  m.regular[0].paid = true;
   assert.equal(c.budgetTotals(m, '2027-01-20').remaining, before);
 });
 test('actual days include today and exclude payday, across DST and leap day', () => {
-  const m = c.newMonth('2027-03'); m.startDate = '2027-02-26'; m.endDate = '2027-03-31';
+  const m = c.newMonth('2027-03');
+  m.startDate = '2027-02-26';
+  m.endDate = '2027-03-31';
   assert.equal(c.budgetTotals(m, '2027-03-28').days, 3);
   assert.equal(c.budgetTotals(m, '2027-03-30').days, 1);
   assert.equal(c.budgetTotals(m, '2027-03-31').perDay, null);
-  m.startDate = '2028-02-01'; m.endDate = '2028-03-01';
+  m.startDate = '2028-02-01';
+  m.endDate = '2028-03-01';
   assert.equal(c.budgetTotals(m, '2028-02-28').days, 2);
   assert.equal(c.budgetTotals(m, '2028-01-01').days, 29);
 });
 test('negative remaining/reserve stay visible and weekly is daily times seven before rounding', () => {
-  const m = c.newMonth('2027-01'); m.startDate = '2027-01-01'; m.endDate = '2027-01-04';
+  const m = c.newMonth('2027-01');
+  m.startDate = '2027-01-01';
+  m.endDate = '2027-01-04';
   m.balance = 100;
   assert.equal(c.budgetTotals(m, '2027-01-01').perDay, 33);
   assert.equal(c.budgetTotals(m, '2027-01-01').perWeek, 233);
@@ -37,12 +53,19 @@ test('negative remaining/reserve stay visible and weekly is daily times seven be
   assert.equal(c.budgetTotals(m, '2027-01-01').remaining, -100);
 });
 test('currency parsing uses integer pennies and rejects rounding, exponents and overflow', () => {
-  assert.equal(c.parseMoney('12.34'), 1234); assert.equal(c.parseMoney('-0.01'), -1);
-  for (const value of ['', '1.234', 'NaN', '1e3', '1,000', '9007199254740992']) assert.throws(() => c.parseMoney(value));
+  assert.equal(c.parseMoney('12.34'), 1234);
+  assert.equal(c.parseMoney('-0.01'), -1);
+  for (const value of ['', '1.234', 'NaN', '1e3', '1,000', '9007199254740992'])
+    assert.throws(() => c.parseMoney(value));
 });
 test('suggested dates use last weekday, while explicit dates determine active period', () => {
   assert.equal(c.newMonth('2027-01').endDate, '2027-01-29');
-  const budget = { format: 'penceful', version: 2, currency: 'GBP', months: [c.newMonth('2027-01'), c.newMonth('2027-02')] };
+  const budget = {
+    format: 'penceful',
+    version: 2,
+    currency: 'GBP',
+    months: [c.newMonth('2027-01'), c.newMonth('2027-02')],
+  };
   assert.equal(c.selectMonth(budget, '2027-01-28'), '2027-01');
   assert.equal(c.selectMonth(budget, '2027-01-29'), '2027-02');
 });
@@ -50,25 +73,52 @@ test('validate schema/round trip and reject unknown fields, dates, duplicate mon
   const b = c.newBudget('2027-01-10');
   assert.equal(c.parseBudget(JSON.stringify(b)).months.length, 1);
   const cases = [
-    x => x.version = 99, x => x.overdraft = 0, x => x.months.push(x.months[0]),
-    x => x.months[0].balance = 0.5, x => x.months[0].endDate = '2027-02-30',
-    x => x.months[0].startDate = x.months[0].endDate,
-    x => x.months[0].saved.push({ description: 'Synthetic', amount: -1 }),
-    x => x.months[0].regular.push({ description: '<script>synthetic</script>', amount: 0, date: '', paid: 'yes' })
+    (x) => (x.version = 99),
+    (x) => (x.overdraft = 0),
+    (x) => x.months.push(x.months[0]),
+    (x) => (x.months[0].balance = 0.5),
+    (x) => (x.months[0].endDate = '2027-02-30'),
+    (x) => (x.months[0].startDate = x.months[0].endDate),
+    (x) => x.months[0].saved.push({ description: 'Synthetic', amount: -1 }),
+    (x) =>
+      x.months[0].regular.push({
+        description: '<script>synthetic</script>',
+        amount: 0,
+        date: '',
+        paid: 'yes',
+      }),
   ];
-  for (const mutate of cases) { const x = JSON.parse(JSON.stringify(b)); mutate(x); assert.throws(() => c.parseBudget(JSON.stringify(x))); }
+  for (const mutate of cases) {
+    const x = JSON.parse(JSON.stringify(b));
+    mutate(x);
+    assert.throws(() => c.parseBudget(JSON.stringify(x)));
+  }
 });
 test('ambiguous duplicate fields and overlapping periods are rejected before editing', () => {
   const b = c.newBudget('2027-01-10');
   const text = JSON.stringify(b).replace('"balance":0', '"balance":0,"balance":100');
   assert.throws(() => c.parseBudget(text), /Duplicate/);
-  const second = c.newMonth('2027-02'); second.startDate = '2027-01-01'; b.months.push(second);
+  const second = c.newMonth('2027-02');
+  second.startDate = '2027-01-01';
+  b.months.push(second);
   assert.throws(() => c.parseBudget(JSON.stringify(b)), /overlap/);
 });
 test('version 1 budgets gain empty weekly lists without changing existing entries or original text', () => {
-  const old = c.newBudget('2027-01-10'); old.version = 1; delete old.regularBills; delete old.audit; delete old.year; delete old.source; delete old.months[0].weekly;
-  old.months[0].regular.push({ description: 'Synthetic commitment', date: '', amount: 1234, paid: true });
-  const original = JSON.stringify(old), upgraded = c.parseBudget(original);
+  const old = c.newBudget('2027-01-10');
+  old.version = 1;
+  delete old.regularBills;
+  delete old.audit;
+  delete old.year;
+  delete old.source;
+  delete old.months[0].weekly;
+  old.months[0].regular.push({
+    description: 'Synthetic commitment',
+    date: '',
+    amount: 1234,
+    paid: true,
+  });
+  const original = JSON.stringify(old),
+    upgraded = c.parseBudget(original);
   assert.equal(upgraded.version, 6);
   assert.equal(upgraded.months[0].weekly.length, 0);
   assert.equal(upgraded.months[0].regular[0].amount, 1234);
@@ -78,44 +128,87 @@ test('version 1 budgets gain empty weekly lists without changing existing entrie
 });
 test('weekly entries require a nonnegative integer weeklyAmount and reject unknown fields', () => {
   const b = c.newBudget('2027-01-10');
-  b.months[0].weekly = [{ description: 'Synthetic allowance', weeklyAmount: 1234, nextPaymentDate: '' }];
+  b.months[0].weekly = [
+    { description: 'Synthetic allowance', weeklyAmount: 1234, nextPaymentDate: '' },
+  ];
   assert.equal(c.parseBudget(JSON.stringify(b)).months[0].weekly[0].weeklyAmount, 1234);
-  for (const weekly of [[{ description: 'Synthetic', weeklyAmount: -1 }], [{ description: 'Synthetic', weeklyAmount: 1.5 }], [{ description: 'Synthetic', weeklyAmount: 100, paid: false }], null]) {
-    b.months[0].weekly = weekly && weekly.map(row => ({ ...row, nextPaymentDate: '' })); assert.throws(() => c.parseBudget(JSON.stringify(b)));
+  for (const weekly of [
+    [{ description: 'Synthetic', weeklyAmount: -1 }],
+    [{ description: 'Synthetic', weeklyAmount: 1.5 }],
+    [{ description: 'Synthetic', weeklyAmount: 100, paid: false }],
+    null,
+  ]) {
+    b.months[0].weekly = weekly && weekly.map((row) => ({ ...row, nextPaymentDate: '' }));
+    assert.throws(() => c.parseBudget(JSON.stringify(b)));
   }
 });
 test('weekly reserves round remaining days up to whole weeks at every boundary', () => {
-  const m = c.newMonth('2027-01'); m.startDate = '2027-01-01'; m.endDate = '2027-01-31'; m.balance = 50000;
+  const m = c.newMonth('2027-01');
+  m.startDate = '2027-01-01';
+  m.endDate = '2027-01-31';
+  m.balance = 50000;
   m.weekly = [{ description: 'Synthetic weekly item', weeklyAmount: 7000 }];
-  for (const [today, days, weeks, reserved] of [['2027-01-21', 10, 2, 14000], ['2027-01-23', 8, 2, 14000], ['2027-01-24', 7, 1, 7000], ['2027-01-30', 1, 1, 7000], ['2027-01-31', 0, 0, 0], ['2027-02-01', 0, 0, 0]]) {
+  for (const [today, days, weeks, reserved] of [
+    ['2027-01-21', 10, 2, 14000],
+    ['2027-01-23', 8, 2, 14000],
+    ['2027-01-24', 7, 1, 7000],
+    ['2027-01-30', 1, 1, 7000],
+    ['2027-01-31', 0, 0, 0],
+    ['2027-02-01', 0, 0, 0],
+  ]) {
     const result = c.budgetTotals(m, today);
-    assert.equal(result.days, days); assert.equal(result.weeks, weeks);
-    assert.equal(result.weeklyReserve, reserved); assert.equal(result.weeklyRows[0], reserved);
+    assert.equal(result.days, days);
+    assert.equal(result.weeks, weeks);
+    assert.equal(result.weeklyReserve, reserved);
+    assert.equal(result.weeklyRows[0], reserved);
     assert.equal(result.remaining, 50000 - reserved);
   }
 });
 test('weekly items combine with bills/savings once and future periods use full length', () => {
-  const m = c.newMonth('2027-01'); m.startDate = '2027-01-01'; m.endDate = '2027-01-15'; m.balance = 100000;
-  m.weekly = [{ description: 'Synthetic one', weeklyAmount: 5000 }, { description: 'Synthetic two', weeklyAmount: 2000 }];
+  const m = c.newMonth('2027-01');
+  m.startDate = '2027-01-01';
+  m.endDate = '2027-01-15';
+  m.balance = 100000;
+  m.weekly = [
+    { description: 'Synthetic one', weeklyAmount: 5000 },
+    { description: 'Synthetic two', weeklyAmount: 2000 },
+  ];
   m.regular = [{ description: 'Synthetic bill', date: '', amount: 10000, paid: false }];
   m.saved = [{ description: 'Synthetic reserve', amount: 20000 }];
   const result = c.budgetTotals(m, '2026-12-01');
-  assert.equal(result.weeks, 2); assert.equal(result.weeklyReserve, 14000);
+  assert.equal(result.weeks, 2);
+  assert.equal(result.weeklyReserve, 14000);
   assert.equal(result.remaining, 56000);
-  assert.equal(c.parseBudget(JSON.stringify({ format: 'penceful', version: 2, currency: 'GBP', months: [m] })).months[0].weekly.length, 2);
+  assert.equal(
+    c.parseBudget(JSON.stringify({ format: 'penceful', version: 2, currency: 'GBP', months: [m] }))
+      .months[0].weekly.length,
+    2,
+  );
 });
 test('unsafe weekly reserve multiplication refuses the file rather than rounding', () => {
   const budget = c.newBudget('2027-01-10');
-  budget.months[0].weekly = [{ description: 'Synthetic boundary', weeklyAmount: Number.MAX_SAFE_INTEGER, nextPaymentDate: '' }];
+  budget.months[0].weekly = [
+    {
+      description: 'Synthetic boundary',
+      weeklyAmount: Number.MAX_SAFE_INTEGER,
+      nextPaymentDate: '',
+    },
+  ];
   assert.throws(() => c.parseBudget(JSON.stringify(budget)));
 });
 test('dated weekly entries count payments before payday and retain overdue payments until advanced', () => {
-  const m = c.newMonth('2027-01'); m.startDate = '2027-01-01'; m.endDate = '2027-01-25'; m.balance = 50000;
-  m.weekly = [{ description: 'Synthetic shopping', weeklyAmount: 7000, nextPaymentDate: '2027-01-04' }];
+  const m = c.newMonth('2027-01');
+  m.startDate = '2027-01-01';
+  m.endDate = '2027-01-25';
+  m.balance = 50000;
+  m.weekly = [
+    { description: 'Synthetic shopping', weeklyAmount: 7000, nextPaymentDate: '2027-01-04' },
+  ];
   assert.equal(c.budgetTotals(m, '2027-01-04').weeklyReserve, 21000);
   assert.equal(c.budgetTotals(m, '2027-01-11').weeklyReserve, 21000);
   const before = c.budgetTotals(m, '2027-01-04').remaining;
-  m.balance -= 7000; m.weekly[0].nextPaymentDate = '2027-01-11';
+  m.balance -= 7000;
+  m.weekly[0].nextPaymentDate = '2027-01-11';
   assert.equal(c.budgetTotals(m, '2027-01-04').weeklyReserve, 14000);
   assert.equal(c.budgetTotals(m, '2027-01-04').remaining, before);
   m.weekly[0].nextPaymentDate = '2027-01-25';
@@ -125,16 +218,26 @@ test('dated weekly entries count payments before payday and retain overdue payme
   assert.equal(c.budgetTotals(m, '2027-01-25').weeklyReserve, 0);
 });
 test('dated schedules use calendar weeks across leap day and skip dates before the period', () => {
-  const m = c.newMonth('2028-03'); m.startDate = '2028-02-29'; m.endDate = '2028-03-15';
-  m.weekly = [{ description: 'Synthetic schedule', weeklyAmount: 1000, nextPaymentDate: '2028-02-22' }];
+  const m = c.newMonth('2028-03');
+  m.startDate = '2028-02-29';
+  m.endDate = '2028-03-15';
+  m.weekly = [
+    { description: 'Synthetic schedule', weeklyAmount: 1000, nextPaymentDate: '2028-02-22' },
+  ];
   assert.equal(c.budgetTotals(m, '2028-02-01').weeklyReserve, 3000);
   m.weekly[0].nextPaymentDate = '2028-02-23';
   assert.equal(c.budgetTotals(m, '2028-03-10').weeklyReserve, 2000);
 });
 test('version 2 weekly rows migrate with blank dates and version 3 validates and round trips dates', () => {
-  const old = c.newBudget('2027-01-10'); old.version = 2; delete old.regularBills; delete old.audit; delete old.year; delete old.source;
+  const old = c.newBudget('2027-01-10');
+  old.version = 2;
+  delete old.regularBills;
+  delete old.audit;
+  delete old.year;
+  delete old.source;
   old.months[0].weekly = [{ description: 'Synthetic weekly item', weeklyAmount: 7000 }];
-  const original = JSON.stringify(old), migrated = c.parseBudget(original);
+  const original = JSON.stringify(old),
+    migrated = c.parseBudget(original);
   assert.equal(migrated.version, 6);
   assert.equal(migrated.months[0].weekly[0].nextPaymentDate, '');
   assert.equal(c.budgetTotals(migrated.months[0], '2027-01-10').weeklyReserve, 21000);
@@ -149,7 +252,12 @@ test('version 2 weekly rows migrate with blank dates and version 3 validates and
 });
 
 test('version 3 requires date fields and older versions cannot smuggle them in', () => {
-  const b = c.newBudget('2027-01-10'); b.version = 3; delete b.regularBills; delete b.audit; delete b.year; delete b.source;
+  const b = c.newBudget('2027-01-10');
+  b.version = 3;
+  delete b.regularBills;
+  delete b.audit;
+  delete b.year;
+  delete b.source;
   b.months[0].weekly = [{ description: 'Synthetic weekly item', weeklyAmount: 100 }];
   assert.throws(() => c.parseBudget(JSON.stringify(b)));
   b.months[0].weekly[0].nextPaymentDate = '';
@@ -158,7 +266,14 @@ test('version 3 requires date fields and older versions cannot smuggle them in',
   assert.throws(() => c.parseBudget(JSON.stringify(b)));
 });
 test('payment reminders use calendar days and distinguish overdue, today and the seven-day window', () => {
-  for (const [date, expected] of [['', ''], ['2027-01-09', 'Overdue'], ['2027-01-10', 'Due today'], ['2027-01-11', 'Due soon'], ['2027-01-17', 'Due soon'], ['2027-01-18', '']]) {
+  for (const [date, expected] of [
+    ['', ''],
+    ['2027-01-09', 'Overdue'],
+    ['2027-01-10', 'Due today'],
+    ['2027-01-11', 'Due soon'],
+    ['2027-01-17', 'Due soon'],
+    ['2027-01-18', ''],
+  ]) {
     assert.equal(c.paymentReminder(date, '2027-01-10'), expected);
   }
   assert.equal(c.paymentReminder('2028-03-01', '2028-02-23'), 'Due soon');

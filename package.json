@@ -1,0 +1,12 @@
+{
+  "name": "penceful",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "format": "prettier --write \"docs/**/*.{js,html,css}\" \"tests/**/*.cjs\" package.json .prettierrc.json .vscode/extensions.json",
+    "format:check": "prettier --check \"docs/**/*.{js,html,css}\" \"tests/**/*.cjs\" package.json .prettierrc.json .vscode/extensions.json"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}

@@ -297,6 +297,13 @@ Confirmed and implemented: replace Overview/Entries tabs with a dashboard. Put t
 - [x] Title/spacing refinement: enlarge the period title and append smaller “Updated …” metadata in a wrapping heading row. Replace the divider with a modest gap; hide empty warning and mobile metadata containers to prevent accumulated grid gaps. Supersedes the rule separator above. All 83 tests, syntax and diff checks pass; visual acceptance pending.
 - [ ] Verify on iPhone/iPad with synthetic data: inline updated metadata and wrapping, card-group spacing, balance above spending, numeric cards without overflow, each card/list/Edit/Done/Overview route, bill tick/correction and updated totals, recurring management, period navigation, save/reopen, enlarged text and VoiceOver focus. Browser/device rendering has not been verified for this increment.
 
+## Development formatting — 2026-12-31
+
+User approved adding a development formatter and formatting existing code. Added pinned Prettier 3.10.3, npm format/check/test commands, a shared 100-column/single-quote configuration, a VS Code extension recommendation and local format-on-save settings (preserving the ignored machine-specific test-runner settings). Formatted website JavaScript/HTML/CSS and test files; no runtime dependency or build step is introduced. README documents setup and commands; node_modules is ignored.
+
+- [x] Format source/tests and verify all 103 tests pass with `npm test`; `npm run format:check`, JavaScript syntax checks and `git diff --check` pass. Comparison against formatting the committed originals confirms formatter-only changes to all 19 source/test files.
+- [ ] Enable the recommended Prettier VS Code extension if not already installed and confirm formatting on save. Physical-device rendering has not been checked for this formatting increment; a brief synthetic-data layout check on iPhone/iPad remains appropriate before publication. Nothing staged or committed.
+
 ## Open decisions
 
 Checklist scope and weekly occurrence/correction behaviour; audit/yearly workflow device acceptance and future growth/archiving; whether undo is needed; regular bill recurrence/edit/migration rules and weekly/reserve carry-forward; automatic holiday calendar if wanted; platform-specific same-filename save/recovery guidance; whether an installable home-screen app is wanted later. Bank CSV/import is out of scope. Preserve the chosen manual local-file workflow unless the user changes it.

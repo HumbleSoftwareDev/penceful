@@ -14,6 +14,12 @@ Service-worker caching is disabled on loopback preview addresses so local edits 
 
 Run `node --test`; check site JavaScript with `node --check` for app.js, document.js, budget.js, yearly.js, audit.js, budget-ui.js and sw.js in docs/. User reports the initial file workspace worked on Mac/phone and cursory local checks of the new monthly screen completed; detailed physical-device acceptance remains pending.
 
+## Code formatting
+
+Run `npm ci` once to install the pinned development formatter. Use `npm run format` to format the website and tests, `npm run format:check` to check formatting, and `npm test` to run the tests. Prettier is development-only; the website still has no runtime dependencies or build step.
+
+In VS Code, install the recommended **Prettier - Code formatter** extension (`esbenp.prettier-vscode`). The local workspace settings enable format-on-save for JavaScript, HTML, CSS and JSON. These settings remain ignored because they also contain the machine-specific test-runner path. On another checkout, set Prettier as the default formatter and enable Editor: Format On Save in workspace settings.
+
 ## Publish to GitHub Pages
 
 The site is entirely inside `docs/`. With explicit approval for the specific commit and push, publish these changes to the chosen branch. In the repository's Settings → Pages, select Deploy from a branch, choose that branch and `/docs`, and Save. Enable HTTPS. This uses GitHub's existing branch-based Pages publishing, with `.nojekyll` and no custom CI or build pipeline.
