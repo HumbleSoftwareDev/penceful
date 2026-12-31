@@ -122,6 +122,7 @@ function renderBudget(text, today, onChange, onError) {
     selectedBudgetView = key; editingBudgetList = editing;
     dashboard.hidden = key !== 'overview';
     if (lists.activity) lists.activity.hidden = key !== 'activity';
+    if (lists.progress) lists.progress.hidden = key !== 'progress';
     for (const [kind] of categories) {
       lists[kind].hidden = key !== kind;
       editors[kind].hidden = !editing;
@@ -343,6 +344,58 @@ function renderBudget(text, today, onChange, onError) {
     }
     activityGrid.setAttribute('aria-label', activitySummary.textContent + '. ' + activityRange.textContent + '. Darker squares indicate more updates; dashed squares have no recorded history.');
   }
+  const progressButton = button('', () => { lastCategory = 'progress'; selectView('progress'); });
+  progressButton.id = 'budget-card-progress'; progressButton.className = 'category-card';
+  const progressAmount = el('strong'), progressDetail = el('span', '', 'fine');
+  progressButton.append(el('span', 'Savings trend ›'), progressAmount, progressDetail);
+  cards.progress = { button: progressButton }; activitySection.append(progressButton);
+  const progressView = el('div'); progressView.id = 'budget-list-progress';
+  const progressNavigation = el('div', undefined, 'list-navigation');
+  progressNavigation.append(button('‹ Overview', () => selectView('overview')));
+  const progressHeading = el('h3', 'Savings trend'); progressHeading.tabIndex = -1;
+  const progressCaption = el('p', 'Savings minus borrowing', 'fine');
+  const progressChart = el('div', undefined, 'savings-trend');
+  const progressRows = el('div', undefined, 'category-list');
+  progressView.append(progressNavigation, progressHeading, progressCaption, progressChart, progressRows);
+  root.append(progressView); lists.progress = progressView; listHeadings.progress = progressHeading;
+  let progressKey;
+  function refreshSavingsProgress() {
+    // Compare text as unaudited files and no-redraw edits must refresh too.
+    if (progressKey === text) return;
+    progressKey = text;
+    try {
+      const progress = budgetSavingsProgress(budget, displayedMonth);
+      progressAmount.textContent = money(progress.current.net);
+      progressDetail.textContent = progress.previous ? (progress.delta > 0 ? '+' : '') + money(progress.delta) + ' vs ' + label(progress.previous.month) : 'First recorded period';
+      progressRows.replaceChildren(); progressChart.replaceChildren();
+      for (const point of progress.points) {
+        const row = el('div', undefined, 'category-row');
+        if (point.month === displayedMonth) row.setAttribute('aria-current', 'true');
+        row.append(el('span', label(point.month)), el('strong', money(point.net)));
+        progressRows.append(row);
+      }
+      const svgNode = (tag, attributes) => {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+        return node;
+      };
+      const points = progress.points;
+      const low = Math.min(0, ...points.map(point => point.net)), high = Math.max(0, ...points.map(point => point.net));
+      const range = high - low || 1;
+      const monthNumber = key => Number(key.slice(0, 4)) * 12 + Number(key.slice(5));
+      const first = monthNumber(points[0].month), span = monthNumber(points.at(-1).month) - first;
+      const x = point => span ? 12 + (monthNumber(point.month) - first) / span * 296 : 160;
+      const y = value => high === low ? 70 : 12 + (high - value) / range * 116;
+      const svg = svgNode('svg', { viewBox: '0 0 320 140', role: 'img', 'aria-label': 'Savings minus borrowing by recorded period. Values listed below.' });
+      svg.append(svgNode('line', { x1: 12, x2: 308, y1: y(0), y2: y(0), class: 'trend-zero' }));
+      svg.append(svgNode('polyline', { points: points.map(point => x(point) + ',' + y(point.net)).join(' '), class: 'trend-line' }));
+      for (const point of points) svg.append(svgNode('circle', { cx: x(point), cy: y(point.net), r: point.month === displayedMonth ? 5 : 3, class: 'trend-point' }));
+      progressChart.append(svg);
+    } catch (error) {
+      progressAmount.textContent = 'Unavailable'; progressDetail.textContent = '';
+      progressChart.replaceChildren(); progressRows.replaceChildren(el('p', 'Savings trend unavailable: ' + error.message, 'fine'));
+    }
+  }
   dashboard.append(balanceFields, summary, meta, alerts, cardGrid, activitySection, period);
   readLists.regular.append(checklist);
 
@@ -421,7 +474,7 @@ function renderBudget(text, today, onChange, onError) {
   }
   table('regular', 'Regular expenditure'); table('weekly', 'Weekly budgets'); table('saved', 'Money saved'); table('borrowed', 'Money owed to savings');
   refreshNumbers = () => {
-    refreshPayments(); refreshHistory(); refreshActivity();
+    refreshPayments(); refreshHistory(); refreshActivity(); refreshSavingsProgress();
     summary.children[0].setAttribute('data-negative', String(totals.remaining < 0));
     [totals.remaining, totals.perDay, totals.perWeek].forEach((amount, i) => { amounts[i].textContent = money(amount); });
     daysNode.textContent = today < month.startDate ? totals.days + ' days in period' : totals.days ? totals.days + ' days until payday' : 'Period ended';
@@ -482,4 +535,16 @@ function budgetActivity(audit, today, timeZone = Intl.DateTimeFormat().resolvedO
   }
   const currentStreak = previous !== null && previous >= end - 1 ? run : 0;
   return { days, currentStreak, bestStreak, activeDays: days.filter(day => day.count > 0).length, updates: days.reduce((sum, day) => sum + day.count, 0) };
+}
+
+function budgetSavingsProgress(budget, selectedMonth) {
+  const points = budget.months.map(month => {
+    const saved = month.saved.reduce((sum, row) => addPennies(sum, row.amount), 0);
+    const borrowed = month.borrowed.reduce((sum, row) => addPennies(sum, row.amount), 0);
+    return { month: month.month, net: addPennies(saved, -borrowed) };
+  }).sort((a, b) => a.month.localeCompare(b.month));
+  const index = points.findIndex(point => point.month === selectedMonth);
+  if (index === -1) throw new Error('No recorded period selected.');
+  const current = points[index], previous = index > 0 ? points[index - 1] : null;
+  return { points, current, previous, delta: previous ? addPennies(current.net, -previous.net) : null };
 }

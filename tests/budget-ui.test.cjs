@@ -14,7 +14,7 @@ class Element {
 function setup(customize = () => {}) {
   const root = new Element('section'), historyRoot = new Element('div'), page = new Element('body');
   page.append(root, historyRoot);
-  const context = vm.createContext({ TextEncoder, document: { getElementById: id => id === 'budget-history' ? historyRoot : root, createElement: tag => new Element(tag) }, window: { confirm: () => true } });
+  const context = vm.createContext({ TextEncoder, document: { getElementById: id => id === 'budget-history' ? historyRoot : root, createElement: tag => new Element(tag), createElementNS: (namespace, tag) => new Element(tag) }, window: { confirm: () => true } });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/yearly.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/budget-ui.js'), 'utf8'), context);
   let today = '2027-01-10';
   let value = context.newBudget(today); value.months[0].regular.push({ date: '', description: 'Synthetic bill', amount: 1000, paid: false });
@@ -426,4 +426,50 @@ test('daily streak card shares the activity row and refreshes on edits and day c
   assert.equal(card.children[1].textContent, '0 days');
   assert.equal(card.children[2].textContent, 'Best: 1 day');
   assert.equal(JSON.stringify(ui.value()), before);
+});
+
+test('savings progress compares recorded periods, opens its trend and returns focus without editing data', () => {
+  const ui = setup(value => {
+    value.months[0].saved = [{ description: 'Fictional reserve', amount: 10000 }];
+    value.months[0].borrowed = [{ description: 'Fictional borrowing', amount: 2000 }];
+    value.months.push({ month: '2027-03', startDate: '2027-02-26', endDate: '2027-03-31', balance: 20000,
+      regular: [], weekly: [], saved: [{ description: 'Fictional reserve', amount: 15000 }], borrowed: [{ description: 'Fictional borrowing', amount: 2000 }] });
+  });
+  const card = () => ui.all().find(node => node.id === 'budget-card-progress');
+  assert.equal(card().children[1].textContent, '£80.00');
+  assert.equal(card().children[2].textContent, 'First recorded period');
+  const before = JSON.stringify(ui.value());
+  const picker = ui.all().find(node => node.attributes['aria-label'] === 'Budget month');
+  picker.value = '2027-03'; picker.onchange();
+  assert.equal(card().children[1].textContent, '£130.00');
+  assert.equal(card().children[2].textContent, '+£50.00 vs January 2027');
+  const view = () => ui.all().find(node => node.id === 'budget-list-progress');
+  card().onclick();
+  assert.equal(view().hidden, false);
+  assert.equal(ui.all().find(node => node.id === 'budget-dashboard').hidden, true);
+  assert.ok(ui.all(view()).some(node => node.tag === 'svg'));
+  assert.ok(ui.all(view()).some(node => node.attributes['aria-current'] === 'true' && node.children[1].textContent === '£130.00'));
+  assert.ok(!ui.all(view()).some(node => node.textContent === 'Edit'));
+  view().children[0].children[0].onclick();
+  assert.equal(view().hidden, true);
+  assert.equal(card().focused, true);
+  assert.equal(JSON.stringify(ui.value()), before);
+  ui.all().find(node => node.id === 'budget-card-saved').onclick();
+  ui.all().find(node => node.id === 'budget-list-saved').children[0].children.find(node => node.textContent === 'Edit').onclick();
+  const amount = ui.all().find(node => node.attributes['aria-label'] === 'Money saved row 1: Amount');
+  amount.value = '170.00'; amount.onchange();
+  assert.equal(card().children[1].textContent, '£150.00');
+  assert.equal(card().children[2].textContent, '+£70.00 vs January 2027');
+  assert.deepEqual(ui.errors, []);
+});
+
+test('savings trend handles zero and negative balances without invalid chart coordinates', () => {
+  for (const borrowed of [0, 1000]) {
+    const ui = setup(value => { value.months[0].borrowed.push({ description: 'Fictional borrowing', amount: borrowed }); });
+    const card = ui.all().find(node => node.id === 'budget-card-progress');
+    assert.equal(card.children[1].textContent, borrowed ? '-£10.00' : '£0.00');
+    const line = ui.all().find(node => node.tag === 'polyline');
+    assert.ok(!/NaN|Infinity/.test(line.attributes.points));
+    assert.deepEqual(ui.errors, []);
+  }
 });
