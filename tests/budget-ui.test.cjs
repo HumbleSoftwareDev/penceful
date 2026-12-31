@@ -473,3 +473,41 @@ test('savings trend handles zero and negative balances without invalid chart coo
     assert.deepEqual(ui.errors, []);
   }
 });
+
+test('borrowing insight shows reductions, increases and unchanged debt and opens the matching chart', () => {
+  const ui = setup(value => {
+    value.months[0].borrowed = [{ description: 'Fictional borrowing', amount: 10000 }];
+    value.months[0].saved = [{ description: 'Fictional reserve', amount: 50000 }];
+    value.months.push({ month: '2027-03', startDate: '2027-02-26', endDate: '2027-03-31', balance: 60000,
+      regular: [], weekly: [], saved: [{ description: 'Fictional reserve', amount: 50000 }], borrowed: [{ description: 'Fictional borrowing', amount: 2500 }] });
+  });
+  const card = () => ui.all().find(node => node.id === 'budget-card-borrowing');
+  assert.equal(card().children[1].textContent, '£100.00');
+  assert.equal(card().children[2].textContent, 'First recorded period');
+  const picker = ui.all().find(node => node.attributes['aria-label'] === 'Budget month');
+  picker.value = '2027-03'; picker.onchange();
+  assert.equal(card().children[1].textContent, '£75.00 less');
+  assert.equal(card().children[2].textContent, 'vs January 2027');
+  const before = JSON.stringify(ui.value());
+  const view = () => ui.all().find(node => node.id === 'budget-list-borrowing');
+  card().onclick();
+  assert.equal(view().hidden, false);
+  assert.equal(ui.all().find(node => node.id === 'budget-list-progress').hidden, true);
+  assert.ok(ui.all(view()).some(node => node.tag === 'svg' && node.attributes['aria-label'].startsWith('Owed to savings')));
+  assert.ok(ui.all(view()).some(node => node.attributes['aria-current'] === 'true' && node.children[1].textContent === '£25.00'));
+  view().children[0].children[0].onclick();
+  assert.equal(view().hidden, true);
+  assert.equal(card().focused, true);
+  assert.equal(JSON.stringify(ui.value()), before);
+  ui.all().find(node => node.id === 'budget-card-borrowed').onclick();
+  ui.all().find(node => node.id === 'budget-list-borrowed').children[0].children.find(node => node.textContent === 'Edit').onclick();
+  const amount = ui.all().find(node => node.attributes['aria-label'] === 'Money owed to savings row 1: Amount');
+  amount.value = '125.00'; amount.onchange();
+  assert.equal(card().children[1].textContent, '£25.00 more');
+  amount.value = '100.00'; amount.onchange();
+  assert.equal(card().children[1].textContent, 'No change');
+  amount.value = '0.00'; amount.onchange();
+  assert.equal(card().children[1].textContent, '£100.00 less');
+  assert.equal(ui.all().find(node => node.id === 'budget-card-progress').children[1].textContent, '£500.00');
+  assert.deepEqual(ui.errors, []);
+});

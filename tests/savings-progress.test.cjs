@@ -13,8 +13,8 @@ test('savings progress compares net balances with the previous recorded period w
   const context = setup();
   const budget = { months: [period('2027-04', [12000, 3000], [2000]), period('2027-01', [10000], [2000]), period('2027-05', [20000], [])] };
   const before = JSON.stringify(budget);
-  const result = context.budgetSavingsProgress(budget, '2027-04');
-  assert.equal(result.current.net, 13000);
+  const result = context.budgetPeriodTrend(budget, '2027-04');
+  assert.equal(result.current.balance, 13000);
   assert.equal(result.previous.month, '2027-01');
   assert.equal(result.delta, 5000);
   assert.deepEqual(Array.from(result.points, point => point.month), ['2027-01', '2027-04', '2027-05']);
@@ -23,13 +23,13 @@ test('savings progress compares net balances with the previous recorded period w
 test('first period has no comparison; empty, negative and unchanged balances stay meaningful', () => {
   const context = setup();
   const budget = { months: [period('2027-01', [], []), period('2027-02', [100], [300]), period('2027-03', [100], [300])] };
-  assert.equal(context.budgetSavingsProgress(budget, '2027-01').delta, null);
-  assert.equal(context.budgetSavingsProgress(budget, '2027-02').delta, -200);
-  assert.equal(context.budgetSavingsProgress(budget, '2027-03').delta, 0);
-  assert.equal(context.budgetSavingsProgress(budget, '2027-02').current.net, -200);
+  assert.equal(context.budgetPeriodTrend(budget, '2027-01').delta, null);
+  assert.equal(context.budgetPeriodTrend(budget, '2027-02').delta, -200);
+  assert.equal(context.budgetPeriodTrend(budget, '2027-03').delta, 0);
+  assert.equal(context.budgetPeriodTrend(budget, '2027-02').current.balance, -200);
 });
 test('savings progress rejects unsafe totals and differences', () => {
   const context = setup();
-  assert.throws(() => context.budgetSavingsProgress({ months: [period('2027-01', [Number.MAX_SAFE_INTEGER, 1], [])] }, '2027-01'), /Amounts/);
-  assert.throws(() => context.budgetSavingsProgress({ months: [period('2027-01', [], [Number.MAX_SAFE_INTEGER]), period('2027-02', [Number.MAX_SAFE_INTEGER], [])] }, '2027-02'), /Amounts/);
+  assert.throws(() => context.budgetPeriodTrend({ months: [period('2027-01', [Number.MAX_SAFE_INTEGER, 1], [])] }, '2027-01'), /Amounts/);
+  assert.throws(() => context.budgetPeriodTrend({ months: [period('2027-01', [], [Number.MAX_SAFE_INTEGER]), period('2027-02', [Number.MAX_SAFE_INTEGER], [])] }, '2027-02'), /Amounts/);
 });
