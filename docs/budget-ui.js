@@ -19,6 +19,7 @@ function renderBudget(text, today, onChange, onError) {
   const getToday = typeof today === 'function' ? today : () => today;
   today = getToday(); refreshBudgetClock = () => {};
   const root = document.getElementById('budget'); root.replaceChildren();
+  const historyRoot = document.getElementById('budget-history'); historyRoot.replaceChildren();
   const value = JSON.parse(text);
   if (!value || value.format !== 'penceful') { root.hidden = true; return; }
   let budget = parseBudget(text); root.hidden = false;
@@ -38,6 +39,7 @@ function renderBudget(text, today, onChange, onError) {
   }
   const auditSummary = el('p', '', 'fine budget-updated');
   const historyDetails = el('details', undefined, 'budget-history');
+  historyRoot.append(historyDetails);
   const historyCaption = el('summary'), historyContent = el('div'); historyDetails.append(historyCaption, historyContent);
   let historyLimit = 20, historyKey;
   const localTime = value => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
@@ -91,11 +93,11 @@ function renderBudget(text, today, onChange, onError) {
   if (value.version < 6) root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
   let month = budget.months.find(m => m.month === displayedMonth);
   if (!month && budget.year !== null && Number(displayedMonth.slice(0, 4)) !== budget.year) {
-    root.append(auditSummary, period, el('p', 'This month belongs in another yearly file. Use File to open it or start the next year.'), historyDetails);
+    root.append(auditSummary, period, el('p', 'This month belongs in another yearly file. Use File to open it or start the next year.'));
     return;
   }
   if (!month) {
-    root.append(auditSummary, period, el('p', 'No entry for this month.'), historyDetails);
+    root.append(auditSummary, period, el('p', 'No entry for this month.'));
     root.append(button('Create this month', () => change(copy => {
       const next = newMonth(displayedMonth);
       const previous = copy.months.find(m => m.month === shiftMonth(displayedMonth, -1));
@@ -146,7 +148,7 @@ function renderBudget(text, today, onChange, onError) {
   const daysNode = el('p', '', 'fine period-days');
   const meta = el('div', undefined, 'budget-meta'); meta.append(daysNode, auditSummary);
   const alerts = el('div', undefined, 'budget-alerts');
-  root.append(summary, meta, alerts, tabs, panels.overview, panels.entries, historyDetails);
+  root.append(summary, meta, alerts, tabs, panels.overview, panels.entries);
   function field(title, type, initial, handler, nonnegative = false) {
     const wrapper = el('label', title); const input = el('input'); input.type = type; input.value = initial;
     if (type === 'text') { input.inputMode = 'decimal'; input.autocomplete = 'off'; }

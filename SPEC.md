@@ -141,6 +141,9 @@ The regular-bill checklist, reusable definitions, same-file audit and reviewed y
 
 ## Living TODO list
 
+- [x] Move History into More (2026-12-31): keep the existing collapsed history, event details and Show earlier control in the occasional-actions menu; retain last-updated information beside the spending summary. History refreshes on edits/navigation and clears when opening a non-budget JSON document. No audit/storage changes; application-shell cache bumped. All 83 Node tests pass; budget UI/service-worker syntax and diff checks pass.
+- [ ] On iPhone/iPad with fictional data, open More → History, expand a change, edit/tick a payment and check history updates; confirm last-updated remains visible outside More and the menu scrolls comfortably with enlarged text. Browser/device layout remains unverified.
+
 - [x] Simplify file controls (2026-12-31): Open is a direct header button alongside Save; More contains New budget, filename, yearly actions and the collapsed Advanced: JSON editor. JSON remains available for occasional recovery/manual editing without appearing below the budget. Save no longer opens More; inline “I saved the copy” confirmation retains unsaved protection without asking for inspection on every save. Browser handoff cannot establish a successful write. No storage/schema/calculation changes; shell cache bumped. All 83 Node tests pass; app/service-worker syntax and diff checks pass. Browser/device verification remains pending.
 - [ ] Verify simplified controls on iPhone/iPad with fictional data: Open launches the picker directly; More contains occasional actions; Save leaves More closed and offers inline confirmation. Cancel a save, then save/confirm/reopen; check large text and keyboard access. Native file handling/layout remains unverified.
 

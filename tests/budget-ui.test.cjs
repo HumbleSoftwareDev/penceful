@@ -12,8 +12,9 @@ class Element {
   focus() { this.focused = true; }
 }
 function setup(customize = () => {}) {
-  const root = new Element('section');
-  const context = vm.createContext({ TextEncoder, document: { getElementById: () => root, createElement: tag => new Element(tag) }, window: { confirm: () => true } });
+  const root = new Element('section'), historyRoot = new Element('div'), page = new Element('body');
+  page.append(root, historyRoot);
+  const context = vm.createContext({ TextEncoder, document: { getElementById: id => id === 'budget-history' ? historyRoot : root, createElement: tag => new Element(tag) }, window: { confirm: () => true } });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/yearly.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/audit.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../docs/budget-ui.js'), 'utf8'), context);
   let today = '2027-01-10';
   let value = context.newBudget(today); value.months[0].regular.push({ date: '', description: 'Synthetic bill', amount: 1000, paid: false });
@@ -21,8 +22,8 @@ function setup(customize = () => {}) {
   const errors = [];
   const render = () => context.renderBudget(JSON.stringify(value), () => today, (text, redraw) => { value = JSON.parse(text); if (redraw) render(); }, error => errors.push(error));
   render();
-  function all(node = root) { return [node, ...node.children.flatMap(child => all(child))]; }
-  return { root, context, all, errors, value: () => value, setToday: date => { today = date; vm.runInContext('refreshBudgetClock()', context); } };
+  function all(node = page) { return [node, ...node.children.flatMap(child => all(child))]; }
+  return { root, historyRoot, context, all, errors, value: () => value, setToday: date => { today = date; vm.runInContext('refreshBudgetClock()', context); } };
 }
 test('sequential form changes retain current values and controls while recomputing amounts', () => {
   const ui = setup(); const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Account balance')).children[0];
@@ -320,6 +321,9 @@ test('history displays safe before/after details and navigation or clock refresh
   assert.ok(ui.all().some(node => node.textContent === 'Marked paid regular payment: Synthetic bill · January 2027'));
   const history = ui.all().find(node => node.className === 'budget-history');
   assert.equal(history.hidden, false);
+  assert.ok(ui.historyRoot.children.includes(history));
+  assert.ok(!ui.all(ui.root).includes(history));
+  assert.ok(ui.all(ui.root).some(node => node.className === 'fine budget-updated'));
   const before = JSON.stringify(ui.value());
   ui.setToday('2027-01-11');
   ui.all().find(node => node.id === 'budget-tab-entries').onclick();
