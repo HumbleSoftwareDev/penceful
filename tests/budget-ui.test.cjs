@@ -103,62 +103,69 @@ test('calendar refresh changes weekly reserves without altering data or replacin
   assert.ok(ui.all().includes(amount));
   assert.deepEqual(ui.errors, []);
 });
-test('budget tabs default to overview and switch without changing document data', () => {
-  const ui = setup();
-  const panel = key => ui.all().find(node => node.id === 'budget-panel-' + key);
-  const tab = key => ui.all().find(node => node.id === 'budget-tab-' + key);
+test('dashboard cards open focused lists with editing and return without changing data', () => {
+  const ui = setup(value => { value.months[0].saved.push({ description: 'Fictional savings', amount: 5000 }); });
   const before = JSON.stringify(ui.value());
-  assert.equal(panel('overview').hidden, false);
-  assert.equal(panel('entries').hidden, true);
-  tab('entries').onclick();
-  assert.equal(panel('overview').hidden, true);
-  assert.equal(tab('entries').attributes['aria-selected'], 'true');
-  assert.equal(tab('overview').tabIndex, -1);
-  const sections = ui.all().filter(node => node.tag === 'details' && node.className === 'entry-section');
-  assert.equal(sections.length, 4);
-  assert.ok(sections.every(node => !node.open));
-  sections[0].open = true; sections[0].ontoggle();
-  const regular = sections[0].children[1];
-  regular.children.find(node => node.textContent === 'Add entry').onclick();
-  assert.equal(panel('entries').hidden, false);
-  assert.equal(ui.all().find(node => node.tag === 'details' && node.className === 'entry-section').open, true);
-  assert.equal(ui.value().months[0].regular.length, 2);
-  tab('overview').onclick();
-  assert.equal(panel('overview').hidden, false);
+  const dashboard = () => ui.all().find(node => node.id === 'budget-dashboard');
+  const list = () => ui.all().find(node => node.id === 'budget-list-saved');
+  const card = () => ui.all().find(node => node.id === 'budget-card-saved');
+  assert.ok(!ui.all().some(node => node.attributes.role === 'tablist'));
+  assert.equal(dashboard().hidden, false);
+  assert.equal(card().children[1].textContent, '£50.00');
+  card().onclick();
+  assert.equal(dashboard().hidden, true);
+  assert.equal(list().hidden, false);
+  const editor = () => ui.all().find(node => node.id === 'budget-edit-saved');
+  assert.equal(editor().hidden, true);
+  list().children.find(node => node.className === 'list-navigation').children.find(node => node.textContent === 'Edit').onclick();
+  assert.equal(editor().hidden, false);
+  const amount = ui.all().find(node => node.attributes['aria-label'] === 'Money saved row 1: Amount');
+  amount.value = '60.00'; amount.onchange();
+  assert.equal(card().children[1].textContent, '£60.00');
+  list().children[0].children.find(node => node.textContent === '‹ Overview').onclick();
+  assert.equal(dashboard().hidden, false);
   assert.equal(JSON.parse(before).months[0].balance, ui.value().months[0].balance);
-});
-test('tabs support arrow and boundary keys and reset on a newly opened budget', () => {
-  const ui = setup();
-  const overview = ui.all().find(node => node.id === 'budget-tab-overview');
-  const entries = ui.all().find(node => node.id === 'budget-tab-entries');
-  let focused = false; entries.focus = () => { focused = true; };
-  overview.onkeydown({ key: 'End', preventDefault() {} });
-  assert.equal(focused, true);
-  assert.equal(entries.attributes['aria-selected'], 'true');
   vm.runInContext('resetBudgetView()', ui.context);
   ui.context.renderBudget(JSON.stringify(ui.value()), '2027-01-10', () => {}, () => {});
-  assert.equal(ui.all().find(node => node.id === 'budget-panel-overview').hidden, false);
+  assert.equal(dashboard().hidden, false);
 });
-
-test('spending status precedes tabs while period navigation is collapsed', () => {
+test('each category exposes only its own editor and keeps it open after adding an entry', () => {
   const ui = setup();
-  const summary = ui.root.children.findIndex(node => node.className === 'budget-summary');
-  const tabs = ui.root.children.findIndex(node => node.attributes.role === 'tablist');
-  assert.ok(summary >= 0 && summary < tabs);
-  const period = ui.all().find(node => node.className === 'period-controls');
-  assert.ok(!period.open);
-  assert.ok(ui.all(period).some(node => node.attributes['aria-label'] === 'Budget month'));
-  ui.all().find(node => node.id === 'budget-tab-entries').onclick();
-  assert.equal(ui.root.children[summary].hidden, undefined);
-  const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Account balance')).children[0];
-  balance.value = '100.00'; balance.onchange();
-  assert.equal(ui.root.children[summary].children[0].children[1].textContent, '£90.00');
+  for (const kind of ['regular', 'weekly', 'saved', 'borrowed']) {
+    ui.all().find(node => node.id === 'budget-card-' + kind).onclick();
+    const list = () => ui.all().find(node => node.id === 'budget-list-' + kind);
+    const editor = () => ui.all().find(node => node.id === 'budget-edit-' + kind);
+    assert.equal(list().hidden, false);
+    assert.equal(editor().hidden, true);
+    list().children[0].children.find(node => node.textContent === 'Edit').onclick();
+    ui.all(editor()).find(node => node.textContent === 'Add entry').onclick();
+    assert.equal(list().hidden, false);
+    assert.equal(editor().hidden, false);
+    list().children[0].children.find(node => node.textContent === 'Done').onclick();
+    assert.equal(editor().hidden, true);
+    assert.ok(!ui.all(list().children[2]).some(node => node.tag === 'input' && node.type !== 'checkbox'));
+    list().children[0].children.find(node => node.textContent === '‹ Overview').onclick();
+  }
+  assert.deepEqual(ui.errors, []);
+});
+test('balance is above spending and numeric category cards refresh after a bill tick', () => {
+  const ui = setup();
+  const dashboard = ui.all().find(node => node.id === 'budget-dashboard');
+  assert.equal(dashboard.children[0].className, 'period-fields overview-balance');
+  assert.equal(dashboard.children[1].className, 'budget-summary');
+  const card = ui.all().find(node => node.id === 'budget-card-regular');
+  assert.equal(card.children[1].textContent, '£10.00');
+  card.onclick();
+  const tick = ui.all().find(node => node.id === 'payment-unpaid-0');
+  tick.checked = true; tick.onchange();
+  assert.equal(card.children[1].textContent, '£0.00');
+  assert.equal(card.children[2].textContent, '0 unpaid bills');
 });
 test('compact payday count refreshes with the calendar without editing the budget', () => {
   const ui = setup();
   const saved = JSON.stringify(ui.value());
   const days = ui.all().find(node => node.className === 'summary-days');
-  const summary = ui.root.children.find(node => node.className === 'budget-summary');
+  const summary = ui.all().find(node => node.className === 'budget-summary');
   assert.ok(summary.children.includes(days));
   assert.ok(!summary.children[0].children.includes(days));
   const end = ui.value().months[0].endDate;
@@ -252,7 +259,7 @@ test('all unpaid bills appear regardless of due date and only the selected perio
   const nextBefore = JSON.stringify(ui.value().months[1]);
   unpaid[0].checked = true; unpaid[0].onchange();
   assert.equal(ui.value().months[0].balance, 50000);
-  assert.equal(ui.root.children.find(node => node.className === 'budget-summary').children[0].children[1].textContent, '£450.00');
+  assert.equal(ui.all().find(node => node.className === 'budget-summary').children[0].children[1].textContent, '£450.00');
   assert.equal(unpaid[1].focused, true);
   assert.equal(JSON.stringify(ui.value().months[1]), nextBefore);
   assert.equal(ui.context.parseBudget(JSON.stringify(ui.value())).months[0].regular[0].paid, true);
@@ -326,7 +333,7 @@ test('history displays safe before/after details and navigation or clock refresh
   assert.ok(ui.all(ui.root).some(node => node.className === 'fine budget-updated'));
   const before = JSON.stringify(ui.value());
   ui.setToday('2027-01-11');
-  ui.all().find(node => node.id === 'budget-tab-entries').onclick();
+  ui.all().find(node => node.id === 'budget-card-regular').onclick();
   ui.all().find(node => node.textContent === 'Next').onclick();
   assert.equal(JSON.stringify(ui.value()), before);
 });

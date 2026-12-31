@@ -1,9 +1,11 @@
 'use strict';
 let displayedMonth = null;
-let selectedBudgetTab = 'overview';
+let selectedBudgetView = 'overview';
+let editingBudgetList = false;
+let dashboardScroll = 0;
 let expandedEntrySections = new Set();
 let refreshBudgetClock = () => {};
-function resetBudgetView() { displayedMonth = null; selectedBudgetTab = 'overview'; expandedEntrySections = new Set(); refreshBudgetClock = () => {}; }
+function resetBudgetView() { displayedMonth = null; selectedBudgetView = 'overview'; editingBudgetList = false; dashboardScroll = 0; expandedEntrySections = new Set(); refreshBudgetClock = () => {}; }
 function clearZeroOnFocus(input) {
   let clearedZero = false;
   const commit = input.onchange;
@@ -55,7 +57,7 @@ function renderBudget(text, today, onChange, onError) {
     const key = audit ? audit.documentId + ':' + audit.events.length + ':' + audit.lastUpdatedAt : 'none';
     if (!force && historyKey === key) return;
     historyKey = key;
-    auditSummary.textContent = audit ? 'Last updated ' + localTime(audit.lastUpdatedAt) : 'Last update unknown';
+    auditSummary.textContent = audit ? 'Updated ' + localTime(audit.lastUpdatedAt) : 'Updated: unknown';
     historyDetails.hidden = !audit;
     if (!audit) return;
     historyCaption.textContent = 'History (' + audit.events.length + ')'; historyContent.replaceChildren();
@@ -87,17 +89,19 @@ function renderBudget(text, today, onChange, onError) {
   const picker = el('input'); picker.type = 'month'; picker.value = displayedMonth; picker.setAttribute('aria-label', 'Budget month');
   picker.onchange = () => { try { displayedMonth = monthKey(picker.value); refresh(); } catch (error) { onError(error.message); } };
   nav.append(picker, button('Next', () => { displayedMonth = shiftMonth(displayedMonth, 1); refresh(); }), button(budget.year !== null && Number(suggestedMonth(today).slice(0, 4)) !== budget.year ? 'Latest saved period' : 'Current period', () => { displayedMonth = selectMonth(budget, today); refresh(); }));
-  root.append(el('h2', label(displayedMonth)));
+  const periodHeading = el('div', undefined, 'period-heading');
+  periodHeading.append(el('h2', label(displayedMonth)), auditSummary);
+  root.append(periodHeading);
   const period = el('details', undefined, 'period-controls');
   period.append(el('summary', 'Period'), nav);
   if (value.version < 6) root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
   let month = budget.months.find(m => m.month === displayedMonth);
   if (!month && budget.year !== null && Number(displayedMonth.slice(0, 4)) !== budget.year) {
-    root.append(auditSummary, period, el('p', 'This month belongs in another yearly file. Use File to open it or start the next year.'));
+    root.append(period, el('p', 'This month belongs in another yearly file. Use File to open it or start the next year.'));
     return;
   }
   if (!month) {
-    root.append(auditSummary, period, el('p', 'No entry for this month.'));
+    root.append(period, el('p', 'No entry for this month.'));
     root.append(button('Create this month', () => change(copy => {
       const next = newMonth(displayedMonth);
       const previous = copy.months.find(m => m.month === shiftMonth(displayedMonth, -1));
@@ -109,33 +113,41 @@ function renderBudget(text, today, onChange, onError) {
     })));
     return;
   }
-  const tabs = el('div', undefined, 'budget-tabs');
-  tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Budget views');
-  const panels = {};
-  const tabButtons = {};
-  function selectTab(key) {
-    selectedBudgetTab = key;
-    for (const name of ['overview', 'entries']) {
-      panels[name].hidden = name !== key;
-      tabButtons[name].setAttribute('aria-selected', String(name === key));
-      tabButtons[name].tabIndex = name === key ? 0 : -1;
+  const dashboard = el('div'); dashboard.id = 'budget-dashboard';
+  const categories = [['regular', 'Unpaid bills'], ['weekly', 'Weekly budgets'], ['saved', 'Savings'], ['borrowed', 'Owed to savings']];
+  const lists = {}, editors = {}, readLists = {}, editButtons = {}, listHeadings = {}, cards = {};
+  const cardGrid = el('div', undefined, 'category-cards');
+  function selectView(key, editing = false, focus = true) {
+    if (selectedBudgetView === 'overview' && key !== 'overview') dashboardScroll = window.scrollY || 0;
+    selectedBudgetView = key; editingBudgetList = editing;
+    dashboard.hidden = key !== 'overview';
+    for (const [kind] of categories) {
+      lists[kind].hidden = key !== kind;
+      editors[kind].hidden = !editing;
+      readLists[kind].hidden = editing;
+      editButtons[kind].textContent = editing ? 'Done' : 'Edit';
+    }
+    if (focus) {
+      if (key === 'overview') { cards[lastCategory].button.focus(); window.scrollTo?.(0, dashboardScroll); }
+      else { listHeadings[key].focus(); window.scrollTo?.(0, 0); }
     }
   }
-  for (const [key, title] of [['overview', 'Overview'], ['entries', 'Entries']]) {
-    const panel = el('div'); panel.id = 'budget-panel-' + key;
-    panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', 'budget-tab-' + key);
-    const tab = button(title, () => selectTab(key)); tab.id = 'budget-tab-' + key;
-    tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', panel.id);
-    tab.onkeydown = event => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-      event.preventDefault();
-      const next = event.key === 'Home' ? 'overview' : event.key === 'End' ? 'entries' : key === 'overview' ? 'entries' : 'overview';
-      selectTab(next); tabButtons[next].focus();
-    };
-    panels[key] = panel; tabButtons[key] = tab; tabs.append(tab);
+  let lastCategory = selectedBudgetView === 'overview' ? 'regular' : selectedBudgetView;
+  for (const [kind, title] of categories) {
+    const list = el('div'); list.id = 'budget-list-' + kind;
+    const navigation = el('div', undefined, 'list-navigation');
+    const edit = button('Edit', () => selectView(kind, !editingBudgetList));
+    navigation.append(button('‹ Overview', () => selectView('overview')), edit);
+    const heading = el('h3', title); heading.tabIndex = -1;
+    const editor = el('div'); editor.id = 'budget-edit-' + kind;
+    const readList = el('div', undefined, 'category-list');
+    list.append(navigation, heading, readList, editor);
+    lists[kind] = list; editors[kind] = editor; readLists[kind] = readList; editButtons[kind] = edit; listHeadings[kind] = heading;
+    const card = button('', () => { lastCategory = kind; selectView(kind); }); card.id = 'budget-card-' + kind; card.className = 'category-card';
+    const amount = el('strong'), detail = el('span', '', 'fine');
+    card.append(el('span', title + ' ›'), amount, detail); cardGrid.append(card);
+    cards[kind] = { button: card, amount, detail };
   }
-  // Append the status before navigation so it is the first content on every view.
-  selectTab(selectedBudgetTab);
   let totals = budgetTotals(month, today);
   const summary = el('div', undefined, 'budget-summary');
   const amounts = [];
@@ -146,9 +158,9 @@ function renderBudget(text, today, onChange, onError) {
   const compactDaysLabel = el('span'); const compactDaysNumber = el('strong');
   compactDays.append(compactDaysLabel, compactDaysNumber); summary.append(compactDays);
   const daysNode = el('p', '', 'fine period-days');
-  const meta = el('div', undefined, 'budget-meta'); meta.append(daysNode, auditSummary);
+  const meta = el('div', undefined, 'budget-meta'); meta.append(daysNode);
   const alerts = el('div', undefined, 'budget-alerts');
-  root.append(summary, meta, alerts, tabs, panels.overview, panels.entries);
+  root.append(dashboard, ...Object.values(lists));
   function field(title, type, initial, handler, nonnegative = false) {
     const wrapper = el('label', title); const input = el('input'); input.type = type; input.value = initial;
     if (type === 'text') { input.inputMode = 'decimal'; input.autocomplete = 'off'; }
@@ -203,7 +215,7 @@ function renderBudget(text, today, onChange, onError) {
     definitions.append(card);
   }
   definitions.append(button('Add regular bill', () => change(copy => { addRegularBill(copy); })));
-  panels.entries.append(definitions);
+  editors.regular.append(definitions);
   const checklist = el('section', undefined, 'payment-checklist');
   checklist.setAttribute('aria-labelledby', 'payments-heading');
   const paymentsHeading = el('h3', 'Unpaid regular bills'); paymentsHeading.id = 'payments-heading';
@@ -272,9 +284,9 @@ function renderBudget(text, today, onChange, onError) {
   inputs.append(field('Period starts (payday)', 'date', month.startDate, date => updateMonth(m => { m.startDate = date; })),
     field('Next payday', 'date', month.endDate, date => updateMonth(m => { m.endDate = date; })));
   period.append(inputs);
-  panels.overview.append(balanceFields, checklist);
-  const reserve = el('p', 'Unpaid regular expenditure: ' + money(totals.unpaid) + ' · Savings reserved: ' + money(totals.reserve), 'reserve-line');
-  panels.overview.append(reserve, period);
+  dashboard.append(balanceFields, summary, meta, alerts, cardGrid, period);
+  readLists.regular.append(checklist);
+
   const reserveWarning = el('p', 'Borrowing exceeds recorded savings. The negative reserve is included in the total; check these entries.', 'budget-warning');
   alerts.append(reserveWarning);
   const tableTotals = {};
@@ -346,12 +358,7 @@ function renderBudget(text, today, onChange, onError) {
     table.append(thead, body); wrap.append(table); section.append(wrap);
     section.append(button('Add entry', () => updateMonth(m => { m[kind].push(kind === 'regular' ? { date: '', description: '', amount: 0, paid: false } : isWeekly ? { description: '', weeklyAmount: 0, nextPaymentDate: '' } : { description: '', amount: 0 }); }, true)));
     tableTotals[kind] = el('p', '', 'table-total'); section.append(tableTotals[kind]);
-    const details = el('details', undefined, 'entry-section');
-    const caption = el('summary');
-    caption.append(el('span', heading), el('span', month[kind].length + ' entries', 'fine'));
-    details.open = expandedEntrySections.has(kind);
-    details.ontoggle = () => { if (details.open) expandedEntrySections.add(kind); else expandedEntrySections.delete(kind); };
-    details.append(caption, section); panels.entries.append(details);
+    editors[kind].append(section);
   }
   table('regular', 'Regular expenditure'); table('weekly', 'Weekly budgets'); table('saved', 'Money saved'); table('borrowed', 'Money owed to savings');
   refreshNumbers = () => {
@@ -361,8 +368,21 @@ function renderBudget(text, today, onChange, onError) {
     daysNode.textContent = today < month.startDate ? totals.days + ' days in period' : totals.days ? totals.days + ' days until payday' : 'Period ended';
     compactDaysLabel.textContent = today < month.startDate ? 'Days in period' : totals.days ? 'Days until payday' : 'Period ended';
     compactDaysNumber.textContent = String(totals.days);
-    reserve.textContent = 'Unpaid: ' + money(totals.unpaid) + ' · Weekly: ' + money(totals.weeklyReserve) + ' · Savings: ' + money(totals.reserve);
+    for (const [kind, amount] of [['regular', totals.unpaid], ['weekly', totals.weeklyReserve], ['saved', totals.saved], ['borrowed', totals.borrowed]]) {
+      cards[kind].amount.textContent = money(amount);
+      cards[kind].detail.textContent = kind === 'regular' ? month.regular.filter(row => !row.paid).length + ' unpaid bills' : kind === 'weekly' ? 'Reserved until payday' : month[kind].length + ' entries';
+      if (kind === 'regular') continue;
+      const list = readLists[kind]; list.replaceChildren();
+      if (!month[kind].length) list.append(el('p', 'No entries.', 'fine'));
+      month[kind].forEach((row, index) => {
+        const item = el('div', undefined, 'category-row');
+        item.append(el('span', row.description || 'Unnamed entry'), el('strong', money(kind === 'weekly' ? row.weeklyAmount : row.amount)));
+        if (kind === 'weekly') item.append(el('p', 'Per week · Next payment: ' + (row.nextPaymentDate || 'Not set') + ' · Reserved: ' + money(totals.weeklyRows[index]), 'fine'));
+        list.append(item);
+      });
+    }
     reserveWarning.hidden = totals.reserve >= 0;
+    alerts.hidden = reserveWarning.hidden;
     tableTotals.regular.textContent = 'Unpaid total: ' + money(totals.unpaid);
     tableTotals.saved.textContent = 'Total: ' + money(totals.saved);
     tableTotals.borrowed.textContent = 'Total: ' + money(totals.borrowed);
@@ -370,6 +390,7 @@ function renderBudget(text, today, onChange, onError) {
     weeklyOutputs.forEach((node, index) => { node.textContent = money(totals.weeklyRows[index]); });
     weeklyExplanation.textContent = 'Set the next unpaid date, then advance it after payments. Overdue payments stay reserved until payday. Blank dates use ' + totals.weeks + ' weeks (rounded up). Update your bank balance too.';
   };
+  selectView(selectedBudgetView, editingBudgetList, false);
   refreshNumbers();
   refreshBudgetClock = () => { today = getToday(); totals = budgetTotals(month, today); refreshNumbers(); };
 }
