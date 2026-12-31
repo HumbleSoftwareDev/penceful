@@ -30,6 +30,7 @@ function setup(customize = () => {}) {
     page = new Element('body');
   page.append(root, historyRoot);
   const context = vm.createContext({
+    process: { env: { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ } },
     TextEncoder,
     document: {
       getElementById: (id) => (id === 'budget-history' ? historyRoot : root),

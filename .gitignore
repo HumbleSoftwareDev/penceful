@@ -7,3 +7,7 @@
 /node_modules/
 # VS Code test-runner settings include the machine-specific NVM executable path.
 /.vscode/settings.json
+
+# Local mutation-testing sandboxes and reports.
+/.stryker-tmp/
+/reports/mutation/

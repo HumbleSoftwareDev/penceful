@@ -4,7 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 function setup() {
-  const context = vm.createContext({});
+  const context = vm.createContext({
+    process: { env: { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ } },
+  });
   for (const file of ['budget.js', 'budget-ui.js'])
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs', file), 'utf8'), context);
   return context;

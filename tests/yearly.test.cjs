@@ -3,7 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const c = vm.createContext({ TextEncoder });
+const c = vm.createContext({
+  process: { env: { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ } },
+  TextEncoder,
+});
 vm.runInContext(
   ['budget.js', 'yearly.js', 'audit.js']
     .map((file) => fs.readFileSync(path.join(__dirname, '../docs', file), 'utf8'))

@@ -304,6 +304,14 @@ User approved adding a development formatter and formatting existing code. Added
 - [x] Format source/tests and verify all 103 tests pass with `npm test`; `npm run format:check`, JavaScript syntax checks and `git diff --check` pass. Comparison against formatting the committed originals confirms formatter-only changes to all 19 source/test files.
 - [ ] Enable the recommended Prettier VS Code extension if not already installed and confirm formatting on save. Physical-device rendering has not been checked for this formatting increment; a brief synthetic-data layout check on iPhone/iPad remains appropriate before publication. Nothing staged or committed.
 
+## Mutation testing setup — 2026-12-31
+
+User authorised installing Stryker for manual runs. Added pinned Stryker 10.3.0 as a development dependency, `npm run test:mutation`, and a command-runner configuration initially mutating only `docs/budget.js` with two workers and local HTML/text reports. Tests expose only the active-mutant environment variable in each VM context so mutations activate in loaded application code. Website runtime and distribution are unchanged. README documents running and expanding scope; temporary sandboxes and reports are ignored.
+
+- [x] Install Stryker and verify its CLI version. All 103 baseline tests, formatting and diff checks pass. No browser/device verification is needed for this tooling-only change. User approved committing this setup.
+- [ ] User to run `npm run test:mutation` and inspect `reports/mutation/mutation.html`; no mutation run or score has been verified by the agent.
+- [ ] Review npm's four reported moderate dependency vulnerabilities before deciding on dependency updates; automatic fixes were not applied.
+
 ## Open decisions
 
 Checklist scope and weekly occurrence/correction behaviour; audit/yearly workflow device acceptance and future growth/archiving; whether undo is needed; regular bill recurrence/edit/migration rules and weekly/reserve carry-forward; automatic holiday calendar if wanted; platform-specific same-filename save/recovery guidance; whether an installable home-screen app is wanted later. Bank CSV/import is out of scope. Preserve the chosen manual local-file workflow unless the user changes it.

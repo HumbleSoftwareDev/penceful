@@ -4,7 +4,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 function context(timeZone = 'Europe/London') {
-  const ctx = vm.createContext({ Intl, Date });
+  const ctx = vm.createContext({
+    process: { env: { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ } },
+    Intl,
+    Date,
+  });
   vm.runInContext(
     fs.readFileSync(path.join(__dirname, '../docs/budget.js'), 'utf8') +
       '\n' +

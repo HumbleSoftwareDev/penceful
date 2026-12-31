@@ -20,6 +20,15 @@ Run `npm ci` once to install the pinned development formatter. Use `npm run form
 
 In VS Code, install the recommended **Prettier - Code formatter** extension (`esbenp.prettier-vscode`). The local workspace settings enable format-on-save for JavaScript, HTML, CSS and JSON. These settings remain ignored because they also contain the machine-specific test-runner path. On another checkout, set Prettier as the default formatter and enable Editor: Format On Save in workspace settings.
 
+## Mutation testing
+
+After `npm ci`, run `npm test` to check the baseline, then `npm run test:mutation`.
+Open `reports/mutation/mutation.html` for the local report (`open reports/mutation/mutation.html` on Mac).
+
+The initial scope is `docs/budget.js`, configured in `stryker.config.json`. To broaden it, change `mutate` to `["docs/**/*.js", "!docs/sw.js"]`. The command runner runs the full test suite for each mutant, so larger scopes can take considerably longer. Killed mutants caused test failures; survivors need review for missing assertions or equivalent behaviour. Reports and temporary sandboxes are ignored by Git.
+
+Tests expose only Stryker's active-mutant environment variable inside their VM contexts so instrumented source can activate mutations. This is development tooling only; the website has no added runtime dependency. Mutation testing does not verify browser or device behaviour.
+
 ## Publish to GitHub Pages
 
 The site is entirely inside `docs/`. With explicit approval for the specific commit and push, publish these changes to the chosen branch. In the repository's Settings → Pages, select Deploy from a branch, choose that branch and `/docs`, and Save. Enable HTTPS. This uses GitHub's existing branch-based Pages publishing, with `.nojekyll` and no custom CI or build pipeline.

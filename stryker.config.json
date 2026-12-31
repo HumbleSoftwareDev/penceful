@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node --test tests/*.test.cjs"
+  },
+  "coverageAnalysis": "off",
+  "mutate": ["docs/budget.js"],
+  "reporters": ["progress", "clear-text", "html"],
+  "concurrency": 2
+}

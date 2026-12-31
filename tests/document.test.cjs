@@ -3,7 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const context = vm.createContext({ TextEncoder });
+const context = vm.createContext({
+  process: { env: { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ } },
+  TextEncoder,
+});
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/document.js'), 'utf8'), context);
 test('validate JSON for opening and saving without changing its exact contents', () => {
   const text = '{\n  "synthetic": "£ & <script>", "revision": 2\n}\n';

@@ -4,9 +4,11 @@
   "scripts": {
     "test": "node --test",
     "format": "prettier --write \"docs/**/*.{js,html,css}\" \"tests/**/*.cjs\" package.json .prettierrc.json .vscode/extensions.json",
-    "format:check": "prettier --check \"docs/**/*.{js,html,css}\" \"tests/**/*.cjs\" package.json .prettierrc.json .vscode/extensions.json"
+    "format:check": "prettier --check \"docs/**/*.{js,html,css}\" \"tests/**/*.cjs\" package.json .prettierrc.json .vscode/extensions.json",
+    "test:mutation": "stryker run"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "10.3.0",
     "prettier": "3.10.3"
   }
 }

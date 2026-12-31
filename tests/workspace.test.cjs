@@ -23,6 +23,7 @@ function workspace(share = async () => {}) {
     return elements.get(id);
   };
   const context = vm.createContext({
+    process: { env: { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ } },
     TextEncoder,
     document: { getElementById: get, addEventListener() {} },
     window: { confirm: () => false, addEventListener() {}, setInterval() {} },
