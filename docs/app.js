@@ -29,7 +29,7 @@ function validate(redrawBudget = true) {
     }, message => { budgetError = true; $('save').disabled = true; $('budget-error').textContent = message + ' Correct the field before saving.'; $('budget-error').hidden = false; });
     $('validation').dataset.error = 'false'; $('save').disabled = busy || yearDraft !== null;
   }
-  catch (error) { $('validation').textContent = error.message; $('validation').dataset.error = 'true'; $('save').disabled = true; $('budget').hidden = true; status(error.message, true); }
+  catch (error) { budgetError = true; $('validation').textContent = error.message; $('validation').dataset.error = 'true'; $('save').disabled = true; $('budget').hidden = true; status(error.message, true); }
 }
 function replace(text, name, isNew) {
   if (typeof resetBudgetView === 'function') resetBudgetView();
@@ -42,7 +42,7 @@ function replace(text, name, isNew) {
   validate();
 }
 function mayReplace() { return !dirty || window.confirm('Replace the unsaved changes in this tab? Save a JSON copy first if you want to keep them.'); }
-$('new').onclick = () => { if (!busy && mayReplace()) { replace(createBudgetText(todayISO()), 'penceful-' + suggestedMonth(todayISO()).slice(0, 4) + '.json', true); status(''); } };
+$('new').onclick = () => { if (!busy && mayReplace()) { status(''); replace(createBudgetText(todayISO()), 'penceful-' + suggestedMonth(todayISO()).slice(0, 4) + '.json', true); } };
 $('open').onclick = () => { if (!busy) $('file').click(); };
 $('file').onchange = async () => {
   const file = $('file').files[0];
@@ -53,7 +53,7 @@ $('file').onchange = async () => {
     if (!file.name.toLowerCase().endsWith('.json')) throw new Error('Choose a .json file.');
     const text = await file.text(); inspectDocument(text);
     const value = JSON.parse(text); if (value && value.format === 'penceful') parseBudget(text);
-    if (mayReplace()) { replace(text, file.name, false); status(''); }
+    if (mayReplace()) { status(''); replace(text, file.name, false); }
   } catch (error) { status(error.message + ' Your current document is unchanged.', true); }
   finally { busy = false; $('open').disabled = false; $('new').disabled = false; $('editor').readOnly = false; $('file').value = ''; updateSaveButton(); }
 };

@@ -206,3 +206,13 @@ test('reviewed yearly values and provenance survive save preparation and reopeni
   assert.equal(reopened.months[0].regular[0].carryFrom.month, '2026-12');
   assert.equal(reopened.source.fileName, 'fictional-2026.json');
 });
+
+test('opening a valid file retains a rendering error instead of clearing it', async () => {
+  const { get, context } = workspace();
+  context.renderBudget = () => { throw new Error('Synthetic rendering failure'); };
+  const text = context.createBudgetText('2027-01-10');
+  get('file').files = [{ name: 'synthetic.json', size: text.length, text: async () => text }];
+  await get('file').onchange();
+  assert.equal(get('status').textContent, 'Synthetic rendering failure');
+  assert.equal(get('status').dataset.error, 'true');
+});

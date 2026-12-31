@@ -121,6 +121,7 @@ function renderBudget(text, today, onChange, onError) {
     if (selectedBudgetView === 'overview' && key !== 'overview') dashboardScroll = window.scrollY || 0;
     selectedBudgetView = key; editingBudgetList = editing;
     dashboard.hidden = key !== 'overview';
+    if (lists.activity) lists.activity.hidden = key !== 'activity';
     for (const [kind] of categories) {
       lists[kind].hidden = key !== kind;
       editors[kind].hidden = !editing;
@@ -284,7 +285,59 @@ function renderBudget(text, today, onChange, onError) {
   inputs.append(field('Period starts (payday)', 'date', month.startDate, date => updateMonth(m => { m.startDate = date; })),
     field('Next payday', 'date', month.endDate, date => updateMonth(m => { m.endDate = date; })));
   period.append(inputs);
-  dashboard.append(balanceFields, summary, meta, alerts, cardGrid, period);
+  const activitySection = el('section', undefined, 'activity-section');
+  activitySection.setAttribute('aria-labelledby', 'activity-title');
+  const activityCard = el('div', undefined, 'activity-card');
+  const activityTitle = el('h3', 'Activity'); activityTitle.id = 'activity-title';
+  const activitySummary = el('p'), activityRange = el('p', '', 'fine');
+  const activityGrid = el('div', undefined, 'activity-grid');
+  activityGrid.setAttribute('role', 'img');
+  const activityHeading = el('div', undefined, 'activity-heading');
+  activityHeading.append(activityTitle, activityRange);
+  activityCard.append(activityHeading, activitySummary, activityGrid);
+  const activityButton = button('', () => { lastCategory = 'activity'; selectView('activity'); });
+  activityButton.id = 'budget-card-activity'; activityButton.className = 'category-card';
+  const activityCount = el('strong'), activityDetail = el('span', 'Last 365 days', 'fine');
+  activityButton.append(el('span', 'Activity ›'), activityCount, activityDetail);
+  cards.activity = { button: activityButton };
+  activitySection.append(activityButton);
+  const activityView = el('div'); activityView.id = 'budget-list-activity';
+  const activityNavigation = el('div', undefined, 'list-navigation');
+  activityNavigation.append(button('‹ Overview', () => selectView('overview')));
+  activityTitle.tabIndex = -1;
+  activityView.append(activityNavigation, activityCard); root.append(activityView);
+  lists.activity = activityView; listHeadings.activity = activityTitle;
+  let activityKey;
+  function refreshActivity() {
+    try { refreshActivityContents(); }
+    catch (error) {
+      activitySummary.textContent = 'Activity unavailable: ' + error.message;
+      activityCount.textContent = 'Unavailable';
+      activityRange.textContent = '';
+      activityGrid.replaceChildren();
+    }
+  }
+  function refreshActivityContents() {
+    const key = today + ':' + (budget.audit ? budget.audit.events.length + ':' + budget.audit.lastUpdatedAt : 'none');
+    if (key === activityKey) return;
+    activityKey = key;
+    const activity = budgetActivity(budget.audit, today);
+    activityCount.textContent = activity.activeDays + (activity.activeDays === 1 ? ' active day' : ' active days');
+    activitySummary.textContent = activity.activeDays + (activity.activeDays === 1 ? ' active day' : ' active days') + ' · ' + activity.updates + (activity.updates === 1 ? ' update' : ' updates') + ' in the last 365 days';
+    const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    const dateLabel = date => dateFormatter.format(new Date(date + 'T12:00:00Z'));
+    activityRange.textContent = dateLabel(activity.days[0].date) + ' – ' + dateLabel(today);
+    activityGrid.replaceChildren();
+    for (const day of activity.days) {
+      const level = day.count >= 8 ? 4 : day.count >= 4 ? 3 : day.count >= 2 ? 2 : day.count ? 1 : 0;
+      const square = el('span', '', 'activity-day');
+      square.setAttribute('data-level', String(level)); square.setAttribute('data-recorded', String(day.recorded));
+      square.title = dateLabel(day.date) + ': ' + (day.recorded ? day.count + (day.count === 1 ? ' update' : ' updates') : 'no recorded history');
+      activityGrid.append(square);
+    }
+    activityGrid.setAttribute('aria-label', activitySummary.textContent + '. ' + activityRange.textContent + '. Darker squares indicate more updates; dashed squares have no recorded history.');
+  }
+  dashboard.append(balanceFields, summary, meta, alerts, cardGrid, activitySection, period);
   readLists.regular.append(checklist);
 
   const reserveWarning = el('p', 'Borrowing exceeds recorded savings. The negative reserve is included in the total; check these entries.', 'budget-warning');
@@ -362,7 +415,7 @@ function renderBudget(text, today, onChange, onError) {
   }
   table('regular', 'Regular expenditure'); table('weekly', 'Weekly budgets'); table('saved', 'Money saved'); table('borrowed', 'Money owed to savings');
   refreshNumbers = () => {
-    refreshPayments(); refreshHistory();
+    refreshPayments(); refreshHistory(); refreshActivity();
     summary.children[0].setAttribute('data-negative', String(totals.remaining < 0));
     [totals.remaining, totals.perDay, totals.perWeek].forEach((amount, i) => { amounts[i].textContent = money(amount); });
     daysNode.textContent = today < month.startDate ? totals.days + ' days in period' : totals.days ? totals.days + ' days until payday' : 'Period ended';
@@ -393,4 +446,26 @@ function renderBudget(text, today, onChange, onError) {
   selectView(selectedBudgetView, editingBudgetList, false);
   refreshNumbers();
   refreshBudgetClock = () => { today = getToday(); totals = budgetTotals(month, today); refreshNumbers(); };
+}
+
+// Calendar arithmetic uses UTC days; event dates use the viewer's local timezone.
+function budgetActivity(audit, today, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
+  const end = dateNumber(today), counts = new Map();
+  const formatter = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const localDate = timestamp => {
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(timestamp)).map(part => [part.type, part.value]));
+    return parts.year + '-' + parts.month + '-' + parts.day;
+  };
+  let first = null;
+  for (const event of audit?.events || []) {
+    const date = localDate(event.timestamp);
+    if (first === null || date < first) first = date;
+    counts.set(date, (counts.get(date) || 0) + 1);
+  }
+  const days = [];
+  for (let day = end - 364; day <= end; day++) {
+    const date = new Date(day * 86400000).toISOString().slice(0, 10);
+    days.push({ date, count: counts.get(date) || 0, recorded: first !== null && date >= first });
+  }
+  return { days, activeDays: days.filter(day => day.count > 0).length, updates: days.reduce((sum, day) => sum + day.count, 0) };
 }

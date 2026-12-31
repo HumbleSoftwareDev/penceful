@@ -347,3 +347,58 @@ test('annual navigation never creates a month in another year', () => {
   assert.ok(!ui.all().some(node => node.textContent === 'Create this month'));
   assert.ok(ui.all().some(node => node.textContent.includes('another yearly file')));
 });
+
+test('activity calendar shows missing history and updates after edits without recording navigation or clock changes', () => {
+  const ui = setup();
+  const card = () => ui.all().find(node => node.className === 'activity-card');
+  const before = JSON.stringify(ui.value());
+  assert.match(card().children[1].textContent, /^0 active days/);
+  assert.ok(!ui.all(card()).some(node => node.tag === 'details' || node.className === 'activity-scroll'));
+  assert.ok(!ui.all(card()).some(node => node.textContent.includes('Loaded file only')));
+  const parts = new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  ui.setToday(values.year + '-' + values.month + '-' + values.day);
+  assert.equal(JSON.stringify(ui.value()), before);
+  const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Account balance')).children[0];
+  balance.value = '100.00'; balance.onchange();
+  assert.match(card().children[1].textContent, /^1 active day · 1 update /);
+  balance.value = '101.00'; balance.onchange();
+  assert.match(card().children[1].textContent, /^1 active day · 2 updates /);
+  assert.equal(ui.all(card()).filter(node => node.className === 'activity-day').length, 365);
+  assert.ok(ui.all(card()).some(node => node.className === 'activity-day' && node.attributes['data-level'] === '2'));
+  const saved = JSON.stringify(ui.value());
+  ui.all().find(node => node.id === 'budget-card-saved').onclick();
+  ui.all().find(node => node.id === 'budget-list-saved').children[0].children.find(node => node.textContent === '‹ Overview').onclick();
+  assert.equal(JSON.stringify(ui.value()), saved);
+  assert.deepEqual(ui.errors, []);
+});
+
+test('an unavailable activity calendar does not hide or disable the budget', () => {
+  const ui = setup();
+  ui.context.budgetActivity = () => { throw new Error('Synthetic calendar failure'); };
+  assert.doesNotThrow(() => ui.context.renderBudget(JSON.stringify(ui.value()), '2027-01-10', () => {}, () => {}));
+  assert.equal(ui.root.hidden, false);
+  assert.ok(ui.all().some(node => node.id === 'budget-card-regular'));
+  assert.ok(ui.all().some(node => node.textContent === 'Activity unavailable: Synthetic calendar failure'));
+});
+
+test('Activity opens its full graph and returns focus to its compact dashboard card', () => {
+  const ui = setup();
+  const dashboard = () => ui.all().find(node => node.id === 'budget-dashboard');
+  const card = () => ui.all().find(node => node.id === 'budget-card-activity');
+  const view = () => ui.all().find(node => node.id === 'budget-list-activity');
+  const before = JSON.stringify(ui.value());
+  assert.ok(card());
+  assert.equal(view().hidden, true);
+  assert.ok(!ui.all(dashboard()).some(node => node.className === 'activity-grid'));
+  card().onclick();
+  assert.equal(dashboard().hidden, true);
+  assert.equal(view().hidden, false);
+  assert.equal(ui.all(view()).filter(node => node.className === 'activity-day').length, 365);
+  assert.ok(!ui.all(view()).some(node => node.textContent === 'Edit'));
+  view().children[0].children.find(node => node.textContent === '‹ Overview').onclick();
+  assert.equal(dashboard().hidden, false);
+  assert.equal(view().hidden, true);
+  assert.equal(card().focused, true);
+  assert.equal(JSON.stringify(ui.value()), before);
+});
