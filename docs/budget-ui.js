@@ -300,7 +300,10 @@ function renderBudget(text, today, onChange, onError) {
   const activityCount = el('strong'), activityDetail = el('span', 'Last 365 days', 'fine');
   activityButton.append(el('span', 'Activity ›'), activityCount, activityDetail);
   cards.activity = { button: activityButton };
-  activitySection.append(activityButton);
+  const streakCard = el('div', undefined, 'category-card streak-card'); streakCard.id = 'budget-card-streak';
+  const streakCount = el('strong'), streakBest = el('span', '', 'fine');
+  streakCard.append(el('span', 'Daily streak'), streakCount, streakBest);
+  activitySection.append(activityButton, streakCard);
   const activityView = el('div'); activityView.id = 'budget-list-activity';
   const activityNavigation = el('div', undefined, 'list-navigation');
   activityNavigation.append(button('‹ Overview', () => selectView('overview')));
@@ -313,6 +316,7 @@ function renderBudget(text, today, onChange, onError) {
     catch (error) {
       activitySummary.textContent = 'Activity unavailable: ' + error.message;
       activityCount.textContent = 'Unavailable';
+      streakCount.textContent = 'Unavailable'; streakBest.textContent = '';
       activityRange.textContent = '';
       activityGrid.replaceChildren();
     }
@@ -322,6 +326,8 @@ function renderBudget(text, today, onChange, onError) {
     if (key === activityKey) return;
     activityKey = key;
     const activity = budgetActivity(budget.audit, today);
+    streakCount.textContent = activity.currentStreak + (activity.currentStreak === 1 ? ' day' : ' days');
+    streakBest.textContent = 'Best: ' + activity.bestStreak + (activity.bestStreak === 1 ? ' day' : ' days');
     activityCount.textContent = activity.activeDays + (activity.activeDays === 1 ? ' active day' : ' active days');
     activitySummary.textContent = activity.activeDays + (activity.activeDays === 1 ? ' active day' : ' active days') + ' · ' + activity.updates + (activity.updates === 1 ? ' update' : ' updates') + ' in the last 365 days';
     const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -467,5 +473,13 @@ function budgetActivity(audit, today, timeZone = Intl.DateTimeFormat().resolvedO
     const date = new Date(day * 86400000).toISOString().slice(0, 10);
     days.push({ date, count: counts.get(date) || 0, recorded: first !== null && date >= first });
   }
-  return { days, activeDays: days.filter(day => day.count > 0).length, updates: days.reduce((sum, day) => sum + day.count, 0) };
+  const activeDates = [...counts.keys()].filter(date => date <= today).sort();
+  let run = 0, bestStreak = 0, previous = null;
+  for (const date of activeDates) {
+    const day = dateNumber(date);
+    run = previous !== null && day === previous + 1 ? run + 1 : 1;
+    bestStreak = Math.max(bestStreak, run); previous = day;
+  }
+  const currentStreak = previous !== null && previous >= end - 1 ? run : 0;
+  return { days, currentStreak, bestStreak, activeDays: days.filter(day => day.count > 0).length, updates: days.reduce((sum, day) => sum + day.count, 0) };
 }

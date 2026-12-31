@@ -402,3 +402,28 @@ test('Activity opens its full graph and returns focus to its compact dashboard c
   assert.equal(card().focused, true);
   assert.equal(JSON.stringify(ui.value()), before);
 });
+
+test('daily streak card shares the activity row and refreshes on edits and day changes', () => {
+  const ui = setup();
+  const card = ui.all().find(node => node.id === 'budget-card-streak');
+  const group = ui.all().find(node => node.className === 'activity-section');
+  assert.ok(group.children.includes(card));
+  assert.equal(card.children[1].textContent, '0 days');
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  const today = parts.year + '-' + parts.month + '-' + parts.day;
+  ui.setToday(today);
+  const balance = ui.all().find(node => node.tag === 'label' && node.textContent.startsWith('Account balance')).children[0];
+  balance.value = '100.00'; balance.onchange();
+  assert.equal(card.children[1].textContent, '1 day');
+  assert.equal(card.children[2].textContent, 'Best: 1 day');
+  balance.value = '101.00'; balance.onchange();
+  assert.equal(card.children[1].textContent, '1 day');
+  const before = JSON.stringify(ui.value());
+  const day = ui.context.dateNumber(today);
+  ui.setToday(new Date((day + 1) * 86400000).toISOString().slice(0, 10));
+  assert.equal(card.children[1].textContent, '1 day');
+  ui.setToday(new Date((day + 2) * 86400000).toISOString().slice(0, 10));
+  assert.equal(card.children[1].textContent, '0 days');
+  assert.equal(card.children[2].textContent, 'Best: 1 day');
+  assert.equal(JSON.stringify(ui.value()), before);
+});

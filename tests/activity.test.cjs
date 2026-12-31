@@ -52,3 +52,20 @@ test('days before the earliest recorded event remain unknown rather than inactiv
   assert.equal(result.days.at(-1).recorded, true);
   assert.equal(result.days.at(-1).count, 0);
 });
+
+test('daily streak allows an untouched today, counts distinct days, and resets after a missed day', () => {
+  const activity = context('UTC');
+  const audit = { events: ['2026-12-28', '2026-12-29', '2026-12-29', '2026-12-30'].map(date => ({ timestamp: date + 'T12:00:00.000Z' })) };
+  assert.equal(activity(audit, '2026-12-30').currentStreak, 3);
+  assert.equal(activity(audit, '2026-12-31').currentStreak, 3);
+  assert.equal(activity(audit, '2027-01-01').currentStreak, 0);
+  assert.equal(activity(audit, '2027-01-01').bestStreak, 3);
+  assert.equal(activity(null, '2027-01-01').bestStreak, 0);
+});
+test('best streak covers the loaded history beyond the graph and ignores future timestamps', () => {
+  const activity = context('UTC');
+  const audit = { events: ['2024-02-28', '2024-02-29', '2024-03-01', '2026-12-31', '2027-01-01'].reverse().map(date => ({ timestamp: date + 'T12:00:00.000Z' })) };
+  const result = activity(audit, '2026-12-31');
+  assert.equal(result.currentStreak, 1);
+  assert.equal(result.bestStreak, 3);
+});
