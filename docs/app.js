@@ -37,7 +37,7 @@ function replace(text, name, isNew) {
   $('year-review').hidden = true; $('year-choice').value = '';
   const value = JSON.parse(text); acceptedBudgetText = value && value.format === 'penceful' ? text : null;
   $('editor').value = text; $('filename').value = name; $('workspace-title').textContent = name;
-  $('file-save').hidden = false; $('save').hidden = false; $('file-menu').open = false;
+  $('raw-json').hidden = false; $('raw-json').open = false; $('file-save').hidden = false; $('save').hidden = false; $('file-menu').open = false;
   $('empty').hidden = true; $('document').hidden = false;
   validate();
 }
@@ -90,14 +90,14 @@ $('save').onclick = async () => {
       const link = document.createElement('a'); link.href = url; link.download = name;
       document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
-    pendingCopy = text; pendingCopyName = name; $('confirmed').hidden = false; $('file-menu').open = true;
-    status('Check the saved copy in Files, then confirm.');
+    pendingCopy = text; pendingCopyName = name; $('confirmed').hidden = false;
+    status('Once you have saved the copy in Files, confirm below.');
   } catch (error) { status(error.name === 'AbortError' ? 'Save cancelled. Your document is still here.' : 'Could not prepare the copy: ' + error.message, error.name !== 'AbortError'); }
   finally { busy = false; updateSaveButton(); }
 };
 $('confirmed').onclick = () => {
   if (pendingCopy === null) return;
-  baseline = pendingCopy; if (pendingCopyName) $('workspace-title').textContent = pendingCopyName; validate(); status('Saved copy confirmed.');
+  baseline = pendingCopy; if (pendingCopyName) $('workspace-title').textContent = pendingCopyName; validate(); status('Save confirmed.');
 };
 function updateYearControls() {
   $('year-actions').hidden = !acceptedBudgetText || pendingJSON;
@@ -114,7 +114,7 @@ function updateYearControls() {
 }
 function beginYearReview(kind) {
   if (!acceptedBudgetText || pendingJSON || busy || budgetError || yearDraft) return;
-  if (dirty) { status('Save and check the current copy before creating a yearly file.'); $('file-menu').open = true; return; }
+  if (dirty) { status('Save the current copy and confirm before creating a yearly file.'); $('file-menu').open = true; return; }
   try {
     const year = Number($('year-choice').value), fileName = $('workspace-title').textContent;
     const draft = kind === 'extract' ? planYearExtract(acceptedBudgetText, fileName, year) : planYearRollover(acceptedBudgetText, fileName, year, true);
