@@ -313,6 +313,16 @@ User authorised installing Stryker for manual runs. Added pinned Stryker 10.3.0 
 - [ ] User to run `npm run test:mutation` and inspect `reports/mutation/mutation.html`; no mutation run or score has been verified by the agent.
 - [ ] Review npm's four reported moderate dependency vulnerabilities before deciding on dependency updates; automatic fixes were not applied.
 
+## Income and bill trends — 2027-01-01
+
+Confirmed direction: start by tracking regular bills relative to take-home income. Weekly budgets and comprehensive actual-spending tracking are deferred. This is product discovery agreement; no analysis implementation has been made.
+
+Proposed first slice: record take-home income for each payday-to-payday period, offer the previous income for review in new periods, and retain historical income when pay changes. Categorise recurring bills using a short editable list. Show total regular bills and their share of income, plus previous-period changes overall and by category. Include paid and unpaid bills so ticking a payment does not reduce the period's expenditure measure. Describe these as recorded bill commitments, rather than complete actual spending; savings transfers remain separate.
+
+- [x] Agree regular bills relative to income as the initial analysis scope; defer weekly budgets and everyday purchase tracking.
+- [ ] Resolve initial analysis details before calculations: income entry/carry-forward interaction, category history and uncategorised legacy rows, handling missing/zero income or missing comparison periods, and excluding carried outstanding bills from new recurring commitments while showing them separately.
+- [ ] Implement the agreed first slice with validation/migration, preserved historical snapshots, audit and save/reopen coverage, and a compact period comparison. Start with periods in the loaded yearly file; cross-year comparisons remain deferred.
+
 ## Open decisions
 
 Checklist scope and weekly occurrence/correction behaviour; audit/yearly workflow device acceptance and future growth/archiving; whether undo is needed; regular bill recurrence/edit/migration rules and weekly/reserve carry-forward; automatic holiday calendar if wanted; platform-specific same-filename save/recovery guidance; whether an installable home-screen app is wanted later. Bank CSV/import is out of scope. Preserve the chosen manual local-file workflow unless the user changes it.
