@@ -215,7 +215,7 @@ function validateBudgetAudit(budget) {
   parseBudget(
     JSON.stringify({
       format: 'penceful',
-      version: 7,
+      version: 8,
       currency: 'GBP',
       year: null,
       source: null,
@@ -304,7 +304,7 @@ function validateBudgetAudit(budget) {
             keys.push('carryFrom');
             validateCarryFrom(value.carryFrom, change.month);
           }
-          if (change.target === 'regular' && Object.hasOwn(value, 'category')) {
+          if (['regular', 'weekly'].includes(change.target) && Object.hasOwn(value, 'category')) {
             keys.push('category');
             validateBillCategory(value.category);
           }

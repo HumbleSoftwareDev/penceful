@@ -125,7 +125,7 @@ function parseBudget(text) {
   );
   if (
     budget.format !== 'penceful' ||
-    ![1, 2, 3, 4, 5, 6, 7].includes(budget.version) ||
+    ![1, 2, 3, 4, 5, 6, 7, 8].includes(budget.version) ||
     budget.currency !== 'GBP' ||
     !Array.isArray(budget.months) ||
     budget.months.length > 1200
@@ -179,7 +179,11 @@ function parseBudget(text) {
               : ['description', 'amount'];
         if (kind === 'regular' && budget.version >= 6 && Object.hasOwn(row || {}, 'carryFrom'))
           rowKeys.push('carryFrom');
-        if (kind === 'regular' && budget.version >= 7 && Object.hasOwn(row || {}, 'category')) {
+        if (
+          ((kind === 'regular' && budget.version >= 7) ||
+            (kind === 'weekly' && budget.version >= 8)) &&
+          Object.hasOwn(row || {}, 'category')
+        ) {
           rowKeys.push('category');
           validateBillCategory(row.category);
         }
@@ -212,7 +216,7 @@ function parseBudget(text) {
       }
     }
     budgetTotals(m, m.startDate); // Reject unsafe totals before accepting a file.
-    billIncomeTrend(budget, m.month);
+    spendingIncomeTrend(budget, m.month);
   }
   const periods = budget.months.slice().sort((a, b) => a.startDate.localeCompare(b.startDate));
   for (let i = 1; i < periods.length; i++)
@@ -404,7 +408,7 @@ function validateBillCategory(value) {
   if (typeof value !== 'string' || value.length > 60)
     throw new Error('Categories must be text up to 60 characters.');
 }
-function billIncomeTrend(budget, key) {
+function spendingIncomeTrend(budget, key) {
   const current = budget.months.find((m) => m.month === key);
   if (!current) throw new Error('Period not found.');
   const previous = budget.months.find((m) => m.month === shiftMonth(key, -1)) || null;
@@ -422,10 +426,25 @@ function billIncomeTrend(budget, key) {
       const category = (row.category || '').trim() || 'Uncategorised';
       categories.set(category, addPennies(categories.get(category) || 0, row.amount));
     }
+    const regularTotal = total;
+    let weeklyTotal = 0;
+    const days = dateNumber(month.endDate) - dateNumber(month.startDate);
+    if (days <= 0) throw new Error('Next payday must be after the period start.');
+    for (const row of month.weekly || []) {
+      pennies(row.weeklyAmount);
+      // Round each full-period estimate once, to the nearest penny.
+      const amount = pennies(Number((BigInt(row.weeklyAmount) * BigInt(days) + 3n) / 7n));
+      weeklyTotal = addPennies(weeklyTotal, amount);
+      total = addPennies(total, amount);
+      const category = (row.category || '').trim() || 'Uncategorised';
+      categories.set(category, addPennies(categories.get(category) || 0, amount));
+    }
     const income = month.income ?? null;
     if (income !== null) pennies(income);
     return {
       total,
+      regularTotal,
+      weeklyTotal,
       outstanding,
       categories,
       income,

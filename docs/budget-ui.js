@@ -265,7 +265,7 @@ function renderBudget(text, today, onChange, onError) {
   root.append(periodHeading);
   const period = el('details', undefined, 'period-controls');
   period.append(el('summary', 'Period'), nav);
-  if (value.version < 7)
+  if (value.version < 8)
     root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
   let month = budget.months.find((m) => m.month === displayedMonth);
   if (!month && budget.year !== null && Number(displayedMonth.slice(0, 4)) !== budget.year) {
@@ -477,7 +477,7 @@ function renderBudget(text, today, onChange, onError) {
             'Also update this bill in the current unpaid period (' + label(current.month) + ')?',
           );
         change((copy) => {
-          if (key === 'category') copy.version = 7;
+          if (key === 'category') copy.version = Math.max(7, copy.version);
           updateRecurringBill(copy, bill.id, { [key]: next }, getToday(), Boolean(apply));
         });
       } catch (error) {
@@ -528,7 +528,7 @@ function renderBudget(text, today, onChange, onError) {
     definitions.append(
       button('Apply categories to this month', () =>
         change((copy) => {
-          copy.version = 7;
+          copy.version = Math.max(7, copy.version);
           const selected = copy.months.find((m) => m.month === displayedMonth);
           for (const row of selected.regular) {
             if ((row.category || '').trim()) continue;
@@ -887,12 +887,12 @@ function renderBudget(text, today, onChange, onError) {
   incomeButton.className = 'category-card';
   const incomeAmount = el('strong'),
     incomeDetail = el('span', '', 'fine');
-  incomeButton.append(el('span', 'Bills / income ›'), incomeAmount, incomeDetail);
+  incomeButton.append(el('span', 'Spending / income ›'), incomeAmount, incomeDetail);
   activitySection.append(incomeButton);
   cards.income = { button: incomeButton };
   const incomeView = el('div');
   incomeView.id = 'budget-list-income';
-  const incomeHeading = el('h3', 'Bills / income');
+  const incomeHeading = el('h3', 'Spending / income');
   incomeHeading.tabIndex = -1;
   const incomeNav = el('div', undefined, 'list-navigation');
   incomeNav.append(button('‹ Overview', () => selectView('overview')));
@@ -909,7 +909,7 @@ function renderBudget(text, today, onChange, onError) {
       const amount = incomeInput.value.trim() === '' ? null : parseMoney(incomeInput.value);
       if (amount !== null) pennies(amount);
       change((copy) => {
-        copy.version = 7;
+        copy.version = Math.max(7, copy.version);
         copy.months.find((m) => m.month === displayedMonth).income = amount;
       }, false);
     } catch (error) {
@@ -927,7 +927,7 @@ function renderBudget(text, today, onChange, onError) {
     )
       return;
     change((copy) => {
-      copy.version = 7;
+      copy.version = Math.max(7, copy.version);
       copy.months.find((m) => m.month === displayedMonth).income = previousIncome.income;
     });
   });
@@ -940,12 +940,19 @@ function renderBudget(text, today, onChange, onError) {
   const percent = (value) => (value === null ? '—' : value.toFixed(1) + '%');
   const signedMoney = (value) => (value > 0 ? '+' : '') + money(value);
   function refreshIncome() {
-    const trend = billIncomeTrend(budget, displayedMonth);
+    const trend = spendingIncomeTrend(budget, displayedMonth);
     incomeAmount.textContent = percent(trend.percent);
-    incomeDetail.textContent = money(trend.total) + ' regular bills';
+    incomeDetail.textContent = money(trend.total) + ' budgeted';
     incomeSummary.replaceChildren();
     incomeSummary.append(
-      el('p', money(trend.total) + ' bills · ' + percent(trend.percent) + ' of income'),
+      el('p', money(trend.total) + ' budgeted · ' + percent(trend.percent) + ' of income'),
+    );
+    incomeSummary.append(
+      el(
+        'p',
+        'Bills ' + money(trend.regularTotal) + ' · Weekly (prorated) ' + money(trend.weeklyTotal),
+        'fine',
+      ),
     );
     if (trend.income === null) incomeSummary.append(el('p', 'Income not entered.', 'fine'));
     else if (trend.income === 0)
@@ -1034,7 +1041,7 @@ function renderBudget(text, today, onChange, onError) {
       kind === 'regular'
         ? ['Due date', 'Description', 'Category', 'Amount (£)', 'Paid', '']
         : isWeekly
-          ? ['Description', 'Next payment due', 'Weekly budget (£)', 'Reserved (£)', '']
+          ? ['Description', 'Category', 'Next payment due', 'Weekly budget (£)', 'Reserved (£)', '']
           : ['Description', 'Amount (£)', ''];
     for (const title of headings) {
       const th = el('th', title, columnClass(title));
@@ -1096,12 +1103,12 @@ function renderBudget(text, today, onChange, onError) {
       cellInput('Description', 'text', row.description, (input) =>
         update('description', input.value),
       );
-      if (kind === 'regular')
+      if (kind === 'regular' || isWeekly)
         cellInput('Category', 'text', row.category || '', (input) => {
           validateBillCategory(input.value);
           change((copy) => {
-            copy.version = 7;
-            const entry = copy.months.find((m) => m.month === displayedMonth).regular[index];
+            copy.version = Math.max(isWeekly ? 8 : 7, copy.version);
+            const entry = copy.months.find((m) => m.month === displayedMonth)[kind][index];
             entry.category = input.value.trim();
             if (entry.billId)
               updateRecurringBill(copy, entry.billId, { category: entry.category }, getToday());

@@ -1005,3 +1005,44 @@ test('recurring categories can explicitly fill uncategorised entries in the sele
   assert.equal(ui.errors.length, 0);
   assert.equal(ui.value().audit.events.length, 1);
 });
+
+test('weekly categories merge into spending comparison and remain v8 after income and bill edits', () => {
+  const ui = setup((b) => {
+    b.version = 7;
+    b.months[0].income = 200000;
+    b.months[0].regular[0].category = 'Home';
+    b.months[0].weekly.push({
+      description: 'Fictional groceries',
+      weeklyAmount: 7000,
+      nextPaymentDate: '',
+    });
+  });
+  const category = ui
+    .all()
+    .find((n) => n.attributes['aria-label'] === 'Weekly budgets row 1: Category');
+  category.value = 'Home';
+  category.onchange();
+  assert.equal(ui.value().version, 8);
+  assert.equal(ui.value().months[0].weekly[0].category, 'Home');
+  const income = ui.all().find((n) => n.attributes['aria-label'] === 'Take-home income (£)');
+  income.value = '2100.00';
+  income.onchange();
+  assert.equal(ui.value().version, 8);
+  assert.equal(ui.value().months[0].income, 210000);
+  const date = ui
+    .all()
+    .find((n) => n.attributes['aria-label'] === 'Weekly budgets row 1: Next payment due');
+  const before = ui.all().find((n) => n.id === 'budget-card-income').children[1].textContent;
+  date.value = '2027-01-25';
+  date.onchange();
+  assert.equal(ui.all().find((n) => n.id === 'budget-card-income').children[1].textContent, before);
+  ui.setToday('2027-01-29');
+  assert.equal(ui.all().find((n) => n.id === 'budget-card-income').children[1].textContent, before);
+  const billCategory = ui
+    .all()
+    .find((n) => n.attributes['aria-label'] === 'Regular expenditure row 1: Category');
+  billCategory.value = 'Other';
+  billCategory.onchange();
+  assert.equal(ui.value().version, 8);
+  assert.equal(ui.errors.length, 0);
+});
