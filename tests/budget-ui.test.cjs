@@ -1046,3 +1046,181 @@ test('weekly categories merge into spending comparison and remain v8 after incom
   assert.equal(ui.value().version, 8);
   assert.equal(ui.errors.length, 0);
 });
+
+test('income view shows prominent outgoings and income-left cards before proportion charts and categories', () => {
+  const ui = setup((b) => {
+    b.version = 8;
+    const m = b.months[0];
+    m.income = 200000;
+    m.startDate = '2026-12-30';
+    m.endDate = '2027-01-29';
+    m.regular[0].amount = 80000;
+    m.regular[0].category = 'Home';
+    m.weekly.push({
+      description: 'Fictional food',
+      weeklyAmount: 7000,
+      nextPaymentDate: '',
+      category: 'Food',
+    });
+  });
+  const find = (id) => ui.all().find((n) => n.id === id);
+  assert.equal(find('income-outgoings-amount').textContent, '£1,100.00');
+  assert.equal(find('income-left-amount').textContent, '£900.00');
+  assert.equal(find('income-left-detail').textContent, '45.0% of income');
+  const segments = ui.all(find('income-split')).filter((n) => n.tag === 'rect');
+  assert.deepEqual(
+    segments.map((n) => Number(n.attributes.width)),
+    [40, 15, 45],
+  );
+  assert.ok(
+    ui
+      .all(find('income-split'))
+      .some((n) => n.tag === 'svg' && n.attributes['aria-label'].includes('Income left £900.00')),
+  );
+  const view = find('budget-list-income');
+  assert.ok(
+    view.children.indexOf(find('income-cards')) < view.children.indexOf(find('income-split')),
+  );
+  assert.ok(
+    view.children.indexOf(find('income-split')) <
+      view.children.indexOf(find('income-categories-chart')),
+  );
+  assert.ok(
+    view.children.indexOf(find('income-categories-chart')) <
+      view.children.indexOf(find('income-category-list')),
+  );
+  const bars = ui
+    .all(find('income-categories-chart'))
+    .filter((n) => n.className === 'income-category-bar');
+  assert.equal(bars[0].children[0].textContent, 'Home');
+  assert.equal(bars[1].children[0].textContent, 'Food');
+  const income = ui.all().find((n) => n.attributes['aria-label'] === 'Take-home income (£)');
+  income.value = '2200.00';
+  income.onchange();
+  assert.equal(find('income-left-amount').textContent, '£1,100.00');
+  assert.equal(find('income-left-detail').textContent, '50.0% of income');
+  assert.equal(ui.errors.length, 0);
+});
+test('income charts handle shortfall, missing income and empty categories with finite nonnegative bar widths', () => {
+  for (const income of [null, 0, 500]) {
+    const ui = setup((b) => {
+      b.version = 7;
+      b.months[0].income = income;
+    });
+    const find = (id) => ui.all().find((n) => n.id === id);
+    assert.equal(
+      find('income-left-amount').textContent,
+      income === null ? '—' : income === 0 ? '-£10.00' : '-£5.00',
+    );
+    assert.equal(
+      find('income-cards').children[1].attributes['data-negative'],
+      String(income !== null),
+    );
+    if (income !== null) assert.ok(find('income-split-status').textContent.startsWith('Shortfall'));
+    for (const n of ui.all())
+      if (n.tag === 'rect' && Object.hasOwn(n.attributes, 'width')) {
+        assert.ok(Number.isFinite(Number(n.attributes.width)));
+        assert.ok(Number(n.attributes.width) >= 0);
+      }
+    assert.equal(ui.errors.length, 0);
+  }
+  const empty = setup((b) => {
+    b.version = 7;
+    b.months[0].regular = [];
+    b.months[0].income = 0;
+  });
+  assert.ok(
+    empty
+      .all()
+      .find((n) => n.id === 'income-categories-chart')
+      .children.some((n) => n.textContent === 'No outgoings.'),
+  );
+});
+
+test('applying recurring categories refreshes both the category chart and detailed list', () => {
+  const ui = setup((b) => {
+    b.version = 7;
+    b.regularBills = [
+      {
+        id: 'bill-1',
+        description: 'Synthetic bill',
+        amount: 1000,
+        dueDay: null,
+        active: true,
+        category: 'Home',
+      },
+    ];
+    b.months[0].regular[0].billId = 'bill-1';
+  });
+  const labels = (id) =>
+    ui
+      .all(ui.all().find((n) => n.id === id))
+      .filter((n) => n.tag === 'span')
+      .map((n) => n.textContent);
+  assert.ok(labels('income-categories-chart').includes('Uncategorised'));
+  assert.ok(labels('income-category-list').includes('Uncategorised'));
+  ui.all()
+    .find((n) => n.tag === 'button' && n.textContent === 'Apply categories to this month')
+    .onclick();
+  assert.ok(labels('income-categories-chart').includes('Home'));
+  assert.ok(labels('income-category-list').includes('Home'));
+  assert.ok(!labels('income-categories-chart').includes('Uncategorised'));
+  assert.ok(!labels('income-category-list').includes('Uncategorised'));
+  assert.equal(ui.errors.length, 0);
+});
+
+test('editing a recurring category updates the selected occurrence and charts but preserves other months', () => {
+  const ui = setup((b) => {
+    b.regularBills = [
+      { id: 'bill-1', description: 'Synthetic bill', amount: 1000, dueDay: null, active: true },
+    ];
+    b.months[0].regular[0].billId = 'bill-1';
+    b.months[0].regular[0].paid = true;
+    b.months.push({
+      ...b.months[0],
+      month: '2027-02',
+      startDate: b.months[0].endDate,
+      endDate: '2027-02-26',
+      regular: [{ ...b.months[0].regular[0] }],
+    });
+  });
+  const category = ui
+    .all()
+    .find((n) => n.attributes['aria-label'] === 'Regular bill bill-1: Category');
+  category.value = 'Home';
+  category.onchange();
+  assert.equal(ui.value().months[0].regular[0].category, 'Home');
+  assert.equal(ui.value().months[0].regular[0].paid, true);
+  assert.equal(ui.value().months[1].regular[0].category, undefined);
+  assert.equal(ui.value().regularBills[0].category, 'Home');
+  assert.ok(
+    ui
+      .all(ui.all().find((n) => n.id === 'income-categories-chart'))
+      .some((n) => n.textContent === 'Home'),
+  );
+  assert.equal(ui.value().audit.events.length, 1);
+  assert.equal(ui.value().audit.events[0].changes.length, 2);
+  assert.equal(ui.errors.length, 0);
+});
+test('comparison offers an explicit apply action for categories already saved on recurring definitions', () => {
+  const ui = setup((b) => {
+    b.version = 7;
+    b.regularBills = [
+      {
+        id: 'bill-1',
+        description: 'Synthetic bill',
+        amount: 1000,
+        dueDay: null,
+        active: true,
+        category: 'Home',
+      },
+    ];
+    b.months[0].regular[0].billId = 'bill-1';
+  });
+  const list = () => ui.all().find((n) => n.id === 'income-category-list');
+  ui.all(list())
+    .find((n) => n.tag === 'button' && n.textContent === 'Apply categories to this month')
+    .onclick();
+  assert.equal(ui.value().months[0].regular[0].category, 'Home');
+  assert.ok(!ui.all(list()).some((n) => n.tag === 'button'));
+});

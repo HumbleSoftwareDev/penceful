@@ -1026,6 +1026,108 @@ textarea {
 #budget-list-income > button {
   margin-bottom: 0.75rem;
 }
+.income-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+.income-card,
+.income-visual {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 0.85rem 1rem;
+  min-width: 0;
+}
+.income-card {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.income-card > span:first-child {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.income-card > strong {
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.income-card[data-negative='true'] {
+  border-color: var(--error);
+}
+.income-card[data-negative='true'] > strong {
+  color: var(--error);
+}
+.income-visual {
+  margin-bottom: 0.75rem;
+}
+.income-visual h4,
+#income-category-list > h4 {
+  font-size: 0.875rem;
+  margin: 0 0 0.6rem;
+}
+#income-category-list > h4 {
+  margin-top: 0.6rem;
+}
+.income-visual svg {
+  display: block;
+  width: 100%;
+  height: 1.25rem;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.income-bills {
+  fill: #2675cc;
+  background: #2675cc;
+}
+.income-weekly {
+  fill: #d58b20;
+  background: #d58b20;
+}
+.income-left {
+  fill: #359774;
+  background: #359774;
+}
+.income-limit {
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+.income-track {
+  fill: var(--soft);
+}
+.income-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: 0.6rem;
+  font-size: 0.8125rem;
+}
+.income-legend > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.income-swatch {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 2px;
+}
+.income-category-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.3rem 0.75rem;
+  margin-top: 0.65rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.income-category-bar > svg {
+  grid-column: 1 / -1;
+  height: 0.5rem;
+}
 .category-list {
   background: var(--surface);
   border-radius: 14px;

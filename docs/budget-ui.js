@@ -462,7 +462,9 @@ function renderBudget(text, today, onChange, onError) {
               ? input.value === ''
                 ? null
                 : Number(input.value)
-              : input.value;
+              : key === 'category'
+                ? input.value.trim()
+                : input.value;
         validateRegularBill({ ...bill, [key]: next });
         const current = budget.months.find(
           (m) => m.startDate <= getToday() && getToday() < m.endDate,
@@ -479,6 +481,11 @@ function renderBudget(text, today, onChange, onError) {
         change((copy) => {
           if (key === 'category') copy.version = Math.max(7, copy.version);
           updateRecurringBill(copy, bill.id, { [key]: next }, getToday(), Boolean(apply));
+          if (key === 'category') {
+            const selected = copy.months.find((m) => m.month === displayedMonth);
+            const row = selected.regular.find((row) => row.billId === bill.id);
+            if (row) row.category = next;
+          }
         });
       } catch (error) {
         onError(error.message);
@@ -524,20 +531,19 @@ function renderBudget(text, today, onChange, onError) {
       !(row.category || '').trim() &&
       budget.regularBills.some((bill) => bill.id === row.billId && (bill.category || '').trim()),
   );
+  function applyMonthCategories() {
+    change((copy) => {
+      copy.version = Math.max(7, copy.version);
+      const selected = copy.months.find((m) => m.month === displayedMonth);
+      for (const row of selected.regular) {
+        if ((row.category || '').trim()) continue;
+        const bill = copy.regularBills.find((bill) => bill.id === row.billId);
+        if ((bill?.category || '').trim()) row.category = bill.category.trim();
+      }
+    });
+  }
   if (missingCategories)
-    definitions.append(
-      button('Apply categories to this month', () =>
-        change((copy) => {
-          copy.version = Math.max(7, copy.version);
-          const selected = copy.months.find((m) => m.month === displayedMonth);
-          for (const row of selected.regular) {
-            if ((row.category || '').trim()) continue;
-            const bill = copy.regularBills.find((bill) => bill.id === row.billId);
-            if ((bill?.category || '').trim()) row.category = bill.category.trim();
-          }
-        }),
-      ),
-    );
+    definitions.append(button('Apply categories to this month', applyMonthCategories));
   editors.regular.append(definitions);
   const checklist = el('section', undefined, 'payment-checklist');
   checklist.setAttribute('aria-labelledby', 'payments-heading');
@@ -932,31 +938,143 @@ function renderBudget(text, today, onChange, onError) {
     });
   });
   copyIncome.hidden = previousIncome?.income == null;
+  const incomeCards = el('div', undefined, 'income-cards');
+  incomeCards.id = 'income-cards';
+  function incomeCard(title, key) {
+    const card = el('div', undefined, 'income-card');
+    const amount = el('strong'),
+      detail = el('span', '', 'fine');
+    amount.id = 'income-' + key + '-amount';
+    detail.id = 'income-' + key + '-detail';
+    card.append(el('span', title), amount, detail);
+    incomeCards.append(card);
+    return { card, amount, detail };
+  }
+  const outgoingsCard = incomeCard('Budgeted outgoings', 'outgoings');
+  const leftCard = incomeCard('Income left', 'left');
+  const splitChart = el('section', undefined, 'income-visual');
+  splitChart.id = 'income-split';
+  const categoryChart = el('section', undefined, 'income-visual');
+  categoryChart.id = 'income-categories-chart';
   const incomeSummary = el('div', undefined, 'category-list');
-  incomeView.append(incomeNav, incomeHeading, incomeFields, copyIncome, incomeSummary);
+  incomeSummary.id = 'income-category-list';
+  incomeView.append(
+    incomeNav,
+    incomeHeading,
+    incomeFields,
+    copyIncome,
+    incomeCards,
+    splitChart,
+    categoryChart,
+    incomeSummary,
+  );
   root.append(incomeView);
   lists.income = incomeView;
   listHeadings.income = incomeHeading;
   const percent = (value) => (value === null ? '—' : value.toFixed(1) + '%');
   const signedMoney = (value) => (value > 0 ? '+' : '') + money(value);
+  function incomeSVG(tag, attributes) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+    return node;
+  }
+  function refreshIncomeCharts(trend, left) {
+    splitChart.replaceChildren(el('h4', 'Income split'));
+    const splitStatus = el('p', '', 'fine');
+    splitStatus.id = 'income-split-status';
+    splitStatus.textContent =
+      left === null ? 'Income not entered.' : left < 0 ? 'Shortfall ' + money(-left) : '';
+    splitStatus.hidden = !splitStatus.textContent;
+    splitChart.append(splitStatus);
+    const parts = [
+      { label: 'Bills', amount: trend.regularTotal, className: 'income-bills' },
+      { label: 'Weekly', amount: trend.weeklyTotal, className: 'income-weekly' },
+      { label: 'Income left', amount: Math.max(0, left || 0), className: 'income-left' },
+    ];
+    const scale = Math.max(trend.income || 0, trend.total);
+    if (left !== null && scale > 0) {
+      const svg = incomeSVG('svg', {
+        viewBox: '0 0 100 12',
+        preserveAspectRatio: 'none',
+        role: 'img',
+        'aria-label':
+          parts.map((part) => part.label + ' ' + money(part.amount)).join(', ') +
+          (left < 0 ? '. Shortfall ' + money(-left) : ''),
+      });
+      let x = 0;
+      for (const part of parts) {
+        const width = (part.amount / scale) * 100;
+        if (width > 0)
+          svg.append(incomeSVG('rect', { x, y: 0, width, height: 12, class: part.className }));
+        x += width;
+      }
+      if (left < 0) {
+        const limit = (trend.income / scale) * 100;
+        svg.append(
+          incomeSVG('line', { x1: limit, x2: limit, y1: 0, y2: 12, class: 'income-limit' }),
+        );
+      }
+      splitChart.append(svg);
+    }
+    const legend = el('div', undefined, 'income-legend');
+    for (const part of parts) {
+      if (part.label === 'Income left' && (left === null || left < 0)) continue;
+      const item = el('div');
+      const swatch = el('span', '', 'income-swatch ' + part.className);
+      swatch.setAttribute('aria-hidden', 'true');
+      item.append(swatch, el('span', part.label), el('strong', money(part.amount)));
+      legend.append(item);
+    }
+    splitChart.append(legend);
+    categoryChart.replaceChildren(el('h4', 'Outgoings by category'));
+    const categories = trend.categories
+      .slice()
+      .sort((a, b) => b.total - a.total || a.category.localeCompare(b.category));
+    if (!trend.total) {
+      categoryChart.append(el('p', 'No outgoings.', 'fine'));
+      return;
+    }
+    for (const category of categories) {
+      const share = trend.total > 0 ? (category.total / trend.total) * 100 : 0;
+      const row = el('div', undefined, 'income-category-bar');
+      row.append(el('span', category.category), el('strong', percent(share)));
+      const svg = incomeSVG('svg', {
+        viewBox: '0 0 100 6',
+        preserveAspectRatio: 'none',
+        role: 'img',
+        'aria-label':
+          category.category +
+          ': ' +
+          money(category.total) +
+          ', ' +
+          percent(share) +
+          ' of outgoings',
+      });
+      svg.append(
+        incomeSVG('rect', { x: 0, y: 0, width: 100, height: 6, class: 'income-track' }),
+        incomeSVG('rect', { x: 0, y: 0, width: share, height: 6, class: 'income-bills' }),
+      );
+      row.append(svg);
+      categoryChart.append(row);
+    }
+  }
   function refreshIncome() {
     const trend = spendingIncomeTrend(budget, displayedMonth);
     incomeAmount.textContent = percent(trend.percent);
     incomeDetail.textContent = money(trend.total) + ' budgeted';
-    incomeSummary.replaceChildren();
-    incomeSummary.append(
-      el('p', money(trend.total) + ' budgeted · ' + percent(trend.percent) + ' of income'),
-    );
-    incomeSummary.append(
-      el(
-        'p',
-        'Bills ' + money(trend.regularTotal) + ' · Weekly (prorated) ' + money(trend.weeklyTotal),
-        'fine',
-      ),
-    );
-    if (trend.income === null) incomeSummary.append(el('p', 'Income not entered.', 'fine'));
-    else if (trend.income === 0)
-      incomeSummary.append(el('p', 'Zero income — no percentage.', 'fine'));
+    const left = trend.income === null ? null : addPennies(trend.income, -trend.total);
+    outgoingsCard.amount.textContent = money(trend.total);
+    outgoingsCard.detail.textContent = percent(trend.percent) + ' of income';
+    leftCard.amount.textContent = money(left);
+    leftCard.detail.textContent =
+      left === null
+        ? 'Income not entered'
+        : (trend.percent === null ? '—' : percent(100 - trend.percent)) + ' of income';
+    leftCard.card.setAttribute('data-negative', String(left !== null && left < 0));
+    refreshIncomeCharts(trend, left);
+    incomeSummary.replaceChildren(el('h4', 'Categories'));
+    if (missingCategories)
+      incomeSummary.append(button('Apply categories to this month', applyMonthCategories));
     if (trend.previous) {
       incomeSummary.append(
         el(
