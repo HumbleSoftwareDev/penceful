@@ -339,4 +339,6 @@ Confirmed: include weekly budgets in the income comparison, prorated over the fu
 
 ## Open decisions
 
+- [x] Spending / income spacing (2027-01-01): add a compact 0.75rem gap below the income field and, when visible, the previous-income button so the summary card no longer touches the input. Scoped CSS only plus application cache update. All 118 tests, formatting and diff checks pass; physical-device layout still needs checking. User approved committing this fix (2027-01-01).
+
 Checklist scope and weekly occurrence/correction behaviour; audit/yearly workflow device acceptance and future growth/archiving; whether undo is needed; regular bill recurrence/edit/migration rules and weekly/reserve carry-forward; automatic holiday calendar if wanted; platform-specific same-filename save/recovery guidance; whether an installable home-screen app is wanted later. Bank CSV/import is out of scope. Preserve the chosen manual local-file workflow unless the user changes it.

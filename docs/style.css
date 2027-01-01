@@ -1022,6 +1022,10 @@ textarea {
 [id^='budget-list-'] > h3 {
   margin-bottom: 0.75rem;
 }
+#budget-list-income > .period-fields,
+#budget-list-income > button {
+  margin-bottom: 0.75rem;
+}
 .category-list {
   background: var(--surface);
   border-radius: 14px;
