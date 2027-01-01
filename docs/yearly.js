@@ -92,7 +92,7 @@ function planYearExtract(text, fileName, year) {
   if (!months.length) throw new Error('No periods saved for ' + year + '.');
   const draft = {
     format: 'penceful',
-    version: 6,
+    version: original.version,
     currency: 'GBP',
     year,
     source: yearlySource(original, fileName, year, 'extract'),
@@ -153,6 +153,7 @@ function planYearRollover(text, fileName, year, carryWeekly) {
   for (const { row, carryFrom } of outstanding.values()) {
     if (!row.paid)
       opening.regular.push({
+        ...(Object.hasOwn(row, 'category') ? { category: row.category } : {}),
         description: row.description,
         amount: row.amount,
         date: row.date,
@@ -162,7 +163,7 @@ function planYearRollover(text, fileName, year, carryWeekly) {
   }
   const draft = {
     format: 'penceful',
-    version: 6,
+    version: original.version,
     currency: 'GBP',
     year: year + 1,
     source: yearlySource(original, fileName, year, 'rollover', final.month),
@@ -188,6 +189,7 @@ function createYearCopyText(draft, timestamp = new Date().toISOString()) {
   return recordBudgetChange(
     JSON.stringify(empty),
     (copy) => {
+      copy.version = draft.version;
       copy.year = draft.year;
       copy.source = draft.source;
       copy.regularBills = draft.regularBills;

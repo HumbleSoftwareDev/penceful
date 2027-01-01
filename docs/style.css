@@ -576,7 +576,7 @@ details[open] > summary::after {
 }
 .bill-definition {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -643,19 +643,22 @@ details[open] > summary::after {
   overflow-wrap: anywhere;
 }
 .regular-table th.entry-date {
-  width: 20%;
+  width: 17%;
 }
 .regular-table th.entry-description {
-  width: 33%;
+  width: 25%;
+}
+.regular-table th.entry-category {
+  width: 17%;
 }
 .regular-table th.entry-amount {
-  width: 19%;
+  width: 16%;
 }
 .regular-table th.entry-paid {
   width: 10%;
 }
 .regular-table th.entry-actions {
-  width: 18%;
+  width: 15%;
 }
 .reserve-table th.entry-description {
   width: 57%;

@@ -111,6 +111,8 @@ function renderBudget(text, today, onChange, onError) {
   };
   const fieldLabels = {
     year: 'Year',
+    income: 'Take-home income',
+    category: 'Category',
     description: 'Description',
     amount: 'Amount',
     balance: 'Balance',
@@ -124,7 +126,7 @@ function renderBudget(text, today, onChange, onError) {
     endDate: 'Next payday',
   };
   function historyValue(key, value) {
-    if (['amount', 'balance', 'weeklyAmount'].includes(key)) return money(value);
+    if (['amount', 'balance', 'weeklyAmount', 'income'].includes(key)) return money(value);
     if (typeof value === 'boolean') return value ? 'Yes' : 'No';
     return value === null || value === '' ? 'None' : String(value);
   }
@@ -263,7 +265,7 @@ function renderBudget(text, today, onChange, onError) {
   root.append(periodHeading);
   const period = el('details', undefined, 'period-controls');
   period.append(el('summary', 'Period'), nav);
-  if (value.version < 6)
+  if (value.version < 7)
     root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
   let month = budget.months.find((m) => m.month === displayedMonth);
   if (!month && budget.year !== null && Number(displayedMonth.slice(0, 4)) !== budget.year) {
@@ -317,7 +319,7 @@ function renderBudget(text, today, onChange, onError) {
     editingBudgetList = editing;
     dashboard.hidden = key !== 'overview';
     if (lists.activity) lists.activity.hidden = key !== 'activity';
-    for (const kind of ['progress', 'borrowing'])
+    for (const kind of ['progress', 'borrowing', 'income'])
       if (lists[kind]) lists[kind].hidden = key !== kind;
     for (const [kind] of categories) {
       lists[kind].hidden = key !== kind;
@@ -428,7 +430,7 @@ function renderBudget(text, today, onChange, onError) {
   definitions.append(
     el(
       'p',
-      'Active bills appear in new months. Description and due-day edits keep existing entries unchanged. Amount changes can also update the current unpaid bill.',
+      'Active bills repeat in new months. Category edits on monthly bills also apply to new months.',
       'fine',
     ),
   );
@@ -438,9 +440,13 @@ function renderBudget(text, today, onChange, onError) {
     input.type = type;
     input.setAttribute('aria-label', 'Regular bill ' + bill.id + ': ' + title);
     input.value =
-      key === 'amount' ? (bill.amount / 100).toFixed(2) : bill[key] === null ? '' : bill[key];
+      key === 'amount' ? (bill.amount / 100).toFixed(2) : bill[key] == null ? '' : bill[key];
     if (key === 'amount') input.inputMode = 'decimal';
     if (key === 'description') input.maxLength = 300;
+    if (key === 'category') {
+      input.maxLength = 60;
+      input.placeholder = 'Uncategorised';
+    }
     if (key === 'dueDay') {
       input.min = '1';
       input.max = '31';
@@ -470,9 +476,10 @@ function renderBudget(text, today, onChange, onError) {
           window.confirm(
             'Also update this bill in the current unpaid period (' + label(current.month) + ')?',
           );
-        change((copy) =>
-          updateRecurringBill(copy, bill.id, { [key]: next }, getToday(), Boolean(apply)),
-        );
+        change((copy) => {
+          if (key === 'category') copy.version = 7;
+          updateRecurringBill(copy, bill.id, { [key]: next }, getToday(), Boolean(apply));
+        });
       } catch (error) {
         onError(error.message);
       }
@@ -484,6 +491,7 @@ function renderBudget(text, today, onChange, onError) {
   for (const bill of budget.regularBills) {
     const card = el('div', undefined, 'bill-definition');
     definitionField(card, bill, 'Description', 'description', 'text');
+    definitionField(card, bill, 'Category', 'category', 'text');
     definitionField(card, bill, 'Amount (£)', 'amount', 'text');
     definitionField(card, bill, 'Due day (1–31, optional)', 'dueDay', 'number');
     const activeLabel = el('label', undefined, 'bill-active'),
@@ -511,6 +519,25 @@ function renderBudget(text, today, onChange, onError) {
       }),
     ),
   );
+  const missingCategories = month.regular.some(
+    (row) =>
+      !(row.category || '').trim() &&
+      budget.regularBills.some((bill) => bill.id === row.billId && (bill.category || '').trim()),
+  );
+  if (missingCategories)
+    definitions.append(
+      button('Apply categories to this month', () =>
+        change((copy) => {
+          copy.version = 7;
+          const selected = copy.months.find((m) => m.month === displayedMonth);
+          for (const row of selected.regular) {
+            if ((row.category || '').trim()) continue;
+            const bill = copy.regularBills.find((bill) => bill.id === row.billId);
+            if ((bill?.category || '').trim()) row.category = bill.category.trim();
+          }
+        }),
+      ),
+    );
   editors.regular.append(definitions);
   const checklist = el('section', undefined, 'payment-checklist');
   checklist.setAttribute('aria-labelledby', 'payments-heading');
@@ -852,6 +879,113 @@ function renderBudget(text, today, onChange, onError) {
     'Owed to savings',
     'borrowed',
   );
+  const incomeButton = button('', () => {
+    lastCategory = 'income';
+    selectView('income');
+  });
+  incomeButton.id = 'budget-card-income';
+  incomeButton.className = 'category-card';
+  const incomeAmount = el('strong'),
+    incomeDetail = el('span', '', 'fine');
+  incomeButton.append(el('span', 'Bills / income ›'), incomeAmount, incomeDetail);
+  activitySection.append(incomeButton);
+  cards.income = { button: incomeButton };
+  const incomeView = el('div');
+  incomeView.id = 'budget-list-income';
+  const incomeHeading = el('h3', 'Bills / income');
+  incomeHeading.tabIndex = -1;
+  const incomeNav = el('div', undefined, 'list-navigation');
+  incomeNav.append(button('‹ Overview', () => selectView('overview')));
+  const incomeLabel = el('label', 'Take-home income (£)');
+  const incomeInput = el('input');
+  incomeInput.type = 'text';
+  incomeInput.inputMode = 'decimal';
+  incomeInput.autocomplete = 'off';
+  incomeInput.setAttribute('aria-label', 'Take-home income (£)');
+  incomeInput.value = month.income == null ? '' : (month.income / 100).toFixed(2);
+  incomeInput.placeholder = 'Not entered';
+  incomeInput.onchange = () => {
+    try {
+      const amount = incomeInput.value.trim() === '' ? null : parseMoney(incomeInput.value);
+      if (amount !== null) pennies(amount);
+      change((copy) => {
+        copy.version = 7;
+        copy.months.find((m) => m.month === displayedMonth).income = amount;
+      }, false);
+    } catch (error) {
+      onError('Income: ' + error.message);
+    }
+  };
+  incomeLabel.append(incomeInput);
+  const incomeFields = el('div', undefined, 'period-fields');
+  incomeFields.append(incomeLabel);
+  const previousIncome = budget.months.find((m) => m.month === shiftMonth(displayedMonth, -1));
+  const copyIncome = button('Use previous income', () => {
+    if (
+      month.income != null &&
+      !window.confirm('Replace this period’s income with the previous period’s income?')
+    )
+      return;
+    change((copy) => {
+      copy.version = 7;
+      copy.months.find((m) => m.month === displayedMonth).income = previousIncome.income;
+    });
+  });
+  copyIncome.hidden = previousIncome?.income == null;
+  const incomeSummary = el('div', undefined, 'category-list');
+  incomeView.append(incomeNav, incomeHeading, incomeFields, copyIncome, incomeSummary);
+  root.append(incomeView);
+  lists.income = incomeView;
+  listHeadings.income = incomeHeading;
+  const percent = (value) => (value === null ? '—' : value.toFixed(1) + '%');
+  const signedMoney = (value) => (value > 0 ? '+' : '') + money(value);
+  function refreshIncome() {
+    const trend = billIncomeTrend(budget, displayedMonth);
+    incomeAmount.textContent = percent(trend.percent);
+    incomeDetail.textContent = money(trend.total) + ' regular bills';
+    incomeSummary.replaceChildren();
+    incomeSummary.append(
+      el('p', money(trend.total) + ' bills · ' + percent(trend.percent) + ' of income'),
+    );
+    if (trend.income === null) incomeSummary.append(el('p', 'Income not entered.', 'fine'));
+    else if (trend.income === 0)
+      incomeSummary.append(el('p', 'Zero income — no percentage.', 'fine'));
+    if (trend.previous) {
+      incomeSummary.append(
+        el(
+          'p',
+          signedMoney(trend.delta) +
+            ' vs ' +
+            label(trend.previous.month) +
+            (trend.percentagePointDelta === null
+              ? ''
+              : ' · ' +
+                (trend.percentagePointDelta > 0 ? '+' : '') +
+                trend.percentagePointDelta.toFixed(1) +
+                ' percentage points'),
+        ),
+      );
+    } else incomeSummary.append(el('p', 'No previous month.', 'fine'));
+    for (const category of trend.categories) {
+      const row = el('div', undefined, 'category-row');
+      row.append(
+        el('span', category.category),
+        el('strong', money(category.total)),
+        el(
+          'p',
+          percent(category.percent) +
+            ' of income' +
+            (category.delta === null
+              ? ''
+              : ' · ' + signedMoney(category.delta) + ' vs previous month'),
+          'fine',
+        ),
+      );
+      incomeSummary.append(row);
+    }
+    if (trend.outstanding)
+      incomeSummary.append(el('p', 'Prior bills (excluded): ' + money(trend.outstanding), 'fine'));
+  }
   dashboard.append(balanceFields, summary, meta, alerts, cardGrid, activitySection, period);
   readLists.regular.append(checklist);
 
@@ -887,6 +1021,7 @@ function renderBudget(text, today, onChange, onError) {
         'Due date': 'entry-date',
         'Next payment due': 'entry-date',
         Description: 'entry-description',
+        Category: 'entry-category',
         'Amount (£)': 'entry-amount',
         Amount: 'entry-amount',
         'Weekly budget (£)': 'entry-amount',
@@ -897,7 +1032,7 @@ function renderBudget(text, today, onChange, onError) {
       })[name];
     const headings =
       kind === 'regular'
-        ? ['Due date', 'Description', 'Amount (£)', 'Paid', '']
+        ? ['Due date', 'Description', 'Category', 'Amount (£)', 'Paid', '']
         : isWeekly
           ? ['Description', 'Next payment due', 'Weekly budget (£)', 'Reserved (£)', '']
           : ['Description', 'Amount (£)', ''];
@@ -931,6 +1066,10 @@ function renderBudget(text, today, onChange, onError) {
         input.setAttribute('aria-label', heading + ' row ' + (index + 1) + ': ' + name);
         if (isAmount) input.inputMode = 'decimal';
         if (name === 'Description') input.maxLength = 300;
+        if (name === 'Category') {
+          input.maxLength = 60;
+          input.placeholder = 'Uncategorised';
+        }
         input.onchange = () => {
           try {
             handler(input);
@@ -957,6 +1096,17 @@ function renderBudget(text, today, onChange, onError) {
       cellInput('Description', 'text', row.description, (input) =>
         update('description', input.value),
       );
+      if (kind === 'regular')
+        cellInput('Category', 'text', row.category || '', (input) => {
+          validateBillCategory(input.value);
+          change((copy) => {
+            copy.version = 7;
+            const entry = copy.months.find((m) => m.month === displayedMonth).regular[index];
+            entry.category = input.value.trim();
+            if (entry.billId)
+              updateRecurringBill(copy, entry.billId, { category: entry.category }, getToday());
+          });
+        });
       if (isWeekly)
         cellInput('Next payment due', 'date', row.nextPaymentDate, (input) =>
           update('nextPaymentDate', input.value),
@@ -1054,6 +1204,7 @@ function renderBudget(text, today, onChange, onError) {
     refreshActivity();
     refreshSavingsProgress();
     refreshBorrowingProgress();
+    refreshIncome();
     summary.children[0].setAttribute('data-negative', String(totals.remaining < 0));
     [totals.remaining, totals.perDay, totals.perWeek].forEach((amount, i) => {
       amounts[i].textContent = money(amount);

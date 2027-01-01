@@ -44,6 +44,7 @@ function auditEntities(snapshot) {
       startDate: month.startDate,
       endDate: month.endDate,
       balance: month.balance,
+      ...(Object.hasOwn(month, 'income') ? { income: month.income } : {}),
     });
     for (const kind of auditKinds)
       for (const row of month[kind]) put(kind, month.month, row.entryId, row);
@@ -158,6 +159,7 @@ function applyBudgetJSON(original, edited, timestamp = new Date().toISOString())
   return recordBudgetChange(
     original,
     (copy) => {
+      copy.version = proposed.version;
       copy.regularBills = proposed.regularBills;
       copy.months = proposed.months;
     },
@@ -213,7 +215,7 @@ function validateBudgetAudit(budget) {
   parseBudget(
     JSON.stringify({
       format: 'penceful',
-      version: 6,
+      version: 7,
       currency: 'GBP',
       year: null,
       source: null,
@@ -274,7 +276,14 @@ function validateBudgetAudit(budget) {
           validateYearMetadata({ ...value, months: [] });
         } else if (change.target === 'regularBill') validateRegularBill(value);
         else if (change.target === 'month') {
-          exactKeys(value, ['month', 'startDate', 'endDate', 'balance']);
+          exactKeys(value, [
+            'month',
+            'startDate',
+            'endDate',
+            'balance',
+            ...(Object.hasOwn(value, 'income') ? ['income'] : []),
+          ]);
+          if (Object.hasOwn(value, 'income') && value.income !== null) pennies(value.income);
           monthKey(value.month);
           pennies(value.balance, true);
           if (dateNumber(value.startDate) >= dateNumber(value.endDate))
@@ -294,6 +303,10 @@ function validateBudgetAudit(budget) {
           if (change.target === 'regular' && Object.hasOwn(value, 'carryFrom')) {
             keys.push('carryFrom');
             validateCarryFrom(value.carryFrom, change.month);
+          }
+          if (change.target === 'regular' && Object.hasOwn(value, 'category')) {
+            keys.push('category');
+            validateBillCategory(value.category);
           }
           exactKeys(value, keys.concat('entryId'));
           if (typeof value.description !== 'string' || value.description.length > 300)

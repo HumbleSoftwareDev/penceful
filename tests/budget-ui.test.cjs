@@ -918,3 +918,90 @@ test('borrowing insight shows reductions, increases and unchanged debt and opens
   );
   assert.deepEqual(ui.errors, []);
 });
+
+test('bill income view records income, copies it explicitly and keeps paid bills in the comparison', () => {
+  const ui = setup((b) => {
+    b.version = 7;
+    b.months[0].income = 200000;
+  });
+  const click = (title) =>
+    ui
+      .all()
+      .find((n) => n.tag === 'button' && n.textContent === title)
+      .onclick();
+  click('Next');
+  click('Create this month');
+  assert.equal(ui.value().months[1].income, undefined);
+  ui.all()
+    .find((n) => n.id === 'budget-card-income')
+    .onclick();
+  click('Use previous income');
+  assert.equal(ui.value().months[1].income, 200000);
+  const input = ui.all().find((n) => n.attributes['aria-label'] === 'Take-home income (£)');
+  input.value = '2200.00';
+  input.onchange();
+  assert.equal(ui.value().months[1].income, 220000);
+  assert.equal(ui.value().months[0].income, 200000);
+  assert.equal(ui.errors.length, 0);
+  input.value = '';
+  input.onchange();
+  assert.equal(ui.value().months[1].income, null);
+});
+test('bill category editor preserves historical rows and updates the recurring definition for new periods', () => {
+  const ui = setup((b) => {
+    b.regularBills = [
+      { id: 'bill-1', description: 'Synthetic bill', amount: 1000, dueDay: null, active: true },
+    ];
+    b.months[0].regular[0].billId = 'bill-1';
+  });
+  const input = ui
+    .all()
+    .find((n) => n.attributes['aria-label'] === 'Regular expenditure row 1: Category');
+  input.value = '<Home>';
+  input.onchange();
+  assert.equal(ui.value().months[0].regular[0].category, '<Home>');
+  assert.equal(ui.value().regularBills[0].category, '<Home>');
+  ui.all()
+    .find((n) => n.tag === 'button' && n.textContent === 'Next')
+    .onclick();
+  ui.all()
+    .find((n) => n.tag === 'button' && n.textContent === 'Create this month')
+    .onclick();
+  assert.equal(ui.value().months[1].regular[0].category, '<Home>');
+  assert.equal(ui.errors.length, 0);
+});
+
+test('recurring categories can explicitly fill uncategorised entries in the selected month only', () => {
+  const ui = setup((b) => {
+    b.version = 7;
+    b.regularBills = [
+      {
+        id: 'bill-1',
+        description: 'Synthetic bill',
+        amount: 1000,
+        dueDay: null,
+        active: true,
+        category: 'Home',
+      },
+    ];
+    b.months[0].regular[0].billId = 'bill-1';
+    b.months[0].regular.push({ description: 'Manual entry', amount: 500, date: '', paid: false });
+    b.months.push({
+      ...b.months[0],
+      month: '2027-02',
+      startDate: b.months[0].endDate,
+      endDate: '2027-02-26',
+      regular: [{ ...b.months[0].regular[0], category: 'Other' }],
+    });
+  });
+  assert.equal(ui.value().months[0].regular[0].category, undefined);
+  ui.all()
+    .find((n) => n.tag === 'button' && n.textContent === 'Apply categories to this month')
+    .onclick();
+  assert.equal(ui.value().months[0].regular[0].category, 'Home');
+  assert.equal(ui.value().months[0].regular[1].category, undefined);
+  assert.equal(ui.value().months[1].regular[0].category, 'Other');
+  assert.ok(ui.all().some((n) => n.tag === 'span' && n.textContent === 'Home'));
+  assert.equal(ui.errors.length, 0);
+  assert.equal(ui.value().audit.events.length, 1);
+});

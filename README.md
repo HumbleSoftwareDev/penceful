@@ -117,3 +117,15 @@ If the next year's file already exists, open it instead of starting again. The a
 The refresh was inspected in isolated desktop Firefox renders using fictional data at phone (320/390px), tablet (1024px) and desktop (1440px) widths, including light/dark appearance, editing controls, the File popover and 200% root text. These checks do not verify iOS Safari or native picker/share behaviour.
 
 On iPhone/iPad, verify the spending figures and checklist are easy to reach, the header Save button still opens share/download and saved-copy confirmation, and File opens/closes without obscuring inaccessible controls. Test large text, split screen, dark mode, keyboard/VoiceOver, tick/reversal and balance editing. Refresh the cached release after publication by closing old tabs and reopening online. Keep your JSON file saved separately.
+
+## Income and bill comparison
+
+Open **Bills / income** on the dashboard and enter one take-home income total for the selected period. Blank means unknown; zero income has no percentage. **Use previous income** explicitly copies the immediately preceding month's value, if present in this file. Income is separate from the account balance and does not affect available spending. A new year starts with blank income.
+
+In **Unpaid bills → Edit**, enter a category on each monthly bill; blank categories show as Uncategorised. For a recurring bill, this also sets its category for newly created months. Other existing months keep their categories. Editing a category in Recurring bills affects new months only. Use **Apply categories to this month** there to fill uncategorised linked bills in the selected month; existing categories and other months stay unchanged. Category names are editable text, up to 60 characters; use consistent spelling to group bills together.
+
+The comparison includes both paid and unpaid regular bills, showing category totals and shares of income, changes in pounds from the previous month, and the overall change in percentage points. Weekly budgets and savings transfers are excluded. Carried outstanding bills appear separately. A missing previous month gives no comparison; separate yearly files are not combined. These are recorded bill commitments, not a complete account of actual spending.
+
+Income/category edits save format version 7; keep an original backup because older application releases cannot read it. Existing files remain unchanged until edited. History and manual saving work as before.
+
+Device check: enter fictional income £2,000 and an £800 Home bill (40%). Mark it paid: the bill percentage should stay 40%. Make it recurring and create the next month, explicitly copy income, then change that month's bill to £880: expect 44%, +£80 and +4.0 percentage points. Check the previous month is unchanged, edit a category, save/reopen, and verify income/categories/history. Repeat on iPhone/iPad with enlarged text and check that the wider bill editor fits. Browser/device verification is pending.

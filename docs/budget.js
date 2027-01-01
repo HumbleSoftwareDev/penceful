@@ -115,7 +115,7 @@ function parseBudget(text) {
   rejectDuplicateKeys(text);
   exactKeys(
     budget,
-    budget && budget.version === 6
+    budget && budget.version >= 6
       ? ['format', 'version', 'currency', 'year', 'source', 'regularBills', 'audit', 'months']
       : budget && budget.version === 5
         ? ['format', 'version', 'currency', 'regularBills', 'audit', 'months']
@@ -125,7 +125,7 @@ function parseBudget(text) {
   );
   if (
     budget.format !== 'penceful' ||
-    ![1, 2, 3, 4, 5, 6].includes(budget.version) ||
+    ![1, 2, 3, 4, 5, 6, 7].includes(budget.version) ||
     budget.currency !== 'GBP' ||
     !Array.isArray(budget.months) ||
     budget.months.length > 1200
@@ -136,6 +136,8 @@ function parseBudget(text) {
     throw new Error('Too many regular bill definitions.');
   const billIds = new Set();
   for (const bill of budget.regularBills) {
+    if (budget.version < 7 && Object.hasOwn(bill, 'category'))
+      throw new Error('Categories require version 7.');
     validateRegularBill(bill);
     if (billIds.has(bill.id)) throw new Error('Regular bill identities must be unique.');
     billIds.add(bill.id);
@@ -148,7 +150,9 @@ function parseBudget(text) {
   const seen = new Set();
   for (const m of budget.months) {
     const keys = ['month', 'startDate', 'endDate', 'balance', 'regular', 'saved', 'borrowed'];
+    if (budget.version >= 7 && Object.hasOwn(m, 'income')) keys.push('income');
     exactKeys(m, budget.version >= 2 ? keys.concat('weekly') : keys);
+    if (Object.hasOwn(m, 'income') && m.income !== null) pennies(m.income);
     if (budget.version === 1) m.weekly = [];
     monthKey(m.month);
     if (seen.has(m.month)) throw new Error('Each month must appear only once.');
@@ -173,8 +177,12 @@ function parseBudget(text) {
                 ? ['description', 'weeklyAmount', 'nextPaymentDate']
                 : ['description', 'weeklyAmount']
               : ['description', 'amount'];
-        if (kind === 'regular' && budget.version === 6 && Object.hasOwn(row || {}, 'carryFrom'))
+        if (kind === 'regular' && budget.version >= 6 && Object.hasOwn(row || {}, 'carryFrom'))
           rowKeys.push('carryFrom');
+        if (kind === 'regular' && budget.version >= 7 && Object.hasOwn(row || {}, 'category')) {
+          rowKeys.push('category');
+          validateBillCategory(row.category);
+        }
         exactKeys(row, hasEntryId ? rowKeys.concat('entryId') : rowKeys);
         if (typeof row.description !== 'string' || row.description.length > 300)
           throw new Error('Descriptions must be text up to 300 characters.');
@@ -204,13 +212,14 @@ function parseBudget(text) {
       }
     }
     budgetTotals(m, m.startDate); // Reject unsafe totals before accepting a file.
+    billIncomeTrend(budget, m.month);
   }
   const periods = budget.months.slice().sort((a, b) => a.startDate.localeCompare(b.startDate));
   for (let i = 1; i < periods.length; i++)
     if (periods[i].startDate < periods[i - 1].endDate)
       throw new Error('Budget periods overlap; check their payday dates.');
   if (budget.version < 5) budget.audit = null;
-  budget.version = 6;
+  budget.version = Math.max(6, budget.version);
   validateBudgetAudit(budget);
   return budget;
 }
@@ -294,7 +303,12 @@ function paymentReminder(date, today) {
 }
 
 function validateRegularBill(bill) {
-  exactKeys(bill, ['id', 'description', 'amount', 'dueDay', 'active']);
+  const keys = ['id', 'description', 'amount', 'dueDay', 'active'];
+  if (Object.hasOwn(bill || {}, 'category')) {
+    keys.push('category');
+    validateBillCategory(bill.category);
+  }
+  exactKeys(bill, keys);
   if (typeof bill.id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(bill.id))
     throw new Error('Use a valid regular bill identity.');
   if (typeof bill.description !== 'string' || bill.description.length > 300)
@@ -327,6 +341,7 @@ function populateRegularBills(month, bills) {
   for (const bill of bills) {
     if (bill.active && !month.regular.some((row) => row.billId === bill.id)) {
       month.regular.push({
+        ...(Object.hasOwn(bill, 'category') ? { category: bill.category } : {}),
         billId: bill.id,
         description: bill.description,
         amount: bill.amount,
@@ -341,6 +356,7 @@ function makeRecurringBill(budget, month, index) {
   if (!row || row.billId || row.carryFrom)
     throw new Error('This entry is already linked or no longer exists.');
   const bill = addRegularBill(budget, {
+    ...(Object.hasOwn(row, 'category') ? { category: row.category } : {}),
     description: row.description,
     amount: row.amount,
     dueDay: row.date ? Number(row.date.slice(-2)) : null,
@@ -351,7 +367,9 @@ function updateRecurringBill(budget, id, changes, today, updateCurrentAmount = f
   const bill = budget.regularBills.find((bill) => bill.id === id);
   if (!bill) throw new Error('Regular bill definition not found.');
   if (
-    Object.keys(changes).some((key) => !['description', 'amount', 'dueDay', 'active'].includes(key))
+    Object.keys(changes).some(
+      (key) => !['description', 'amount', 'dueDay', 'active', 'category'].includes(key),
+    )
   )
     throw new Error('Unrecognised regular bill change.');
   const next = { ...bill, ...changes };
@@ -380,4 +398,64 @@ function addRegularBill(budget, fields = {}) {
   validateRegularBill(bill);
   budget.regularBills.push(bill);
   return bill;
+}
+
+function validateBillCategory(value) {
+  if (typeof value !== 'string' || value.length > 60)
+    throw new Error('Categories must be text up to 60 characters.');
+}
+function billIncomeTrend(budget, key) {
+  const current = budget.months.find((m) => m.month === key);
+  if (!current) throw new Error('Period not found.');
+  const previous = budget.months.find((m) => m.month === shiftMonth(key, -1)) || null;
+  function measure(month) {
+    const categories = new Map();
+    let total = 0,
+      outstanding = 0;
+    for (const row of month.regular) {
+      pennies(row.amount);
+      if (row.carryFrom) {
+        outstanding = addPennies(outstanding, row.amount);
+        continue;
+      }
+      total = addPennies(total, row.amount);
+      const category = (row.category || '').trim() || 'Uncategorised';
+      categories.set(category, addPennies(categories.get(category) || 0, row.amount));
+    }
+    const income = month.income ?? null;
+    if (income !== null) pennies(income);
+    return {
+      total,
+      outstanding,
+      categories,
+      income,
+      percent: income > 0 ? (total / income) * 100 : null,
+    };
+  }
+  const now = measure(current),
+    before = previous && measure(previous);
+  const categories = [
+    ...new Set([...now.categories.keys(), ...(before ? before.categories.keys() : [])]),
+  ]
+    .sort()
+    .map((category) => {
+      const total = now.categories.get(category) || 0;
+      const previousTotal = before ? before.categories.get(category) || 0 : null;
+      return {
+        category,
+        total,
+        percent: now.income > 0 ? (total / now.income) * 100 : null,
+        delta: before ? addPennies(total, -previousTotal) : null,
+      };
+    });
+  return {
+    ...now,
+    categories,
+    previous,
+    delta: before ? addPennies(now.total, -before.total) : null,
+    percentagePointDelta:
+      before && now.percent !== null && before.percent !== null
+        ? now.percent - before.percent
+        : null,
+  };
 }
