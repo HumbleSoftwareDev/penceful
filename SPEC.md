@@ -309,6 +309,7 @@ User approved adding a development formatter and formatting existing code. Added
 User authorised installing Stryker for manual runs. Added pinned Stryker 10.3.0 as a development dependency, `npm run test:mutation`, and a command-runner configuration initially mutating only `docs/budget.js` with two workers and local HTML/text reports. Tests expose only the active-mutant environment variable in each VM context so mutations activate in loaded application code. Website runtime and distribution are unchanged. README documents running and expanding scope; temporary sandboxes and reports are ignored.
 
 - [x] Install Stryker and verify its CLI version. All 103 baseline tests, formatting and diff checks pass. No browser/device verification is needed for this tooling-only change. User approved committing this setup.
+- [x] Expanded mutation scope (2027-01-01) to all `docs/**/*.js` except `docs/sw.js`, following the user’s report that only budget.js appeared and their configuration change. README updated to match. Full mutation results remain unverified by the agent.
 - [ ] User to run `npm run test:mutation` and inspect `reports/mutation/mutation.html`; no mutation run or score has been verified by the agent.
 - [ ] Review npm's four reported moderate dependency vulnerabilities before deciding on dependency updates; automatic fixes were not applied.
 

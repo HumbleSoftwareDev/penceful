@@ -5,7 +5,7 @@
     "command": "node --test tests/*.test.cjs"
   },
   "coverageAnalysis": "off",
-  "mutate": ["docs/budget.js"],
+  "mutate": ["docs/**/*.js", "!docs/sw.js"],
   "reporters": ["progress", "clear-text", "html"],
   "concurrency": 2
 }

@@ -25,7 +25,7 @@ In VS Code, install the recommended **Prettier - Code formatter** extension (`es
 After `npm ci`, run `npm test` to check the baseline, then `npm run test:mutation`.
 Open `reports/mutation/mutation.html` for the local report (`open reports/mutation/mutation.html` on Mac).
 
-The initial scope is `docs/budget.js`, configured in `stryker.config.json`. To broaden it, change `mutate` to `["docs/**/*.js", "!docs/sw.js"]`. The command runner runs the full test suite for each mutant, so larger scopes can take considerably longer. Killed mutants caused test failures; survivors need review for missing assertions or equivalent behaviour. Reports and temporary sandboxes are ignored by Git.
+The scope is all application JavaScript in `docs/`, excluding the service worker (`docs/sw.js`), configured in `stryker.config.json`. The command runner runs the full test suite for each mutant, so larger scopes can take considerably longer. Killed mutants caused test failures; survivors need review for missing assertions or equivalent behaviour. Reports and temporary sandboxes are ignored by Git.
 
 Tests expose only Stryker's active-mutant environment variable inside their VM contexts so instrumented source can activate mutations. This is development tooling only; the website has no added runtime dependency. Mutation testing does not verify browser or device behaviour.
 
