@@ -1224,3 +1224,52 @@ test('comparison offers an explicit apply action for categories already saved on
   assert.equal(ui.value().months[0].regular[0].category, 'Home');
   assert.ok(!ui.all(list()).some((n) => n.tag === 'button'));
 });
+
+test('weekly budget control updates allocation, persists history and refreshes at week boundaries', () => {
+  const ui = setup((b) => {
+    b.months[0].startDate = '2027-01-01';
+    b.months[0].endDate = '2027-01-29';
+    b.months[0].balance = 26000;
+  });
+  ui.setToday('2027-01-12');
+  const input = ui.all().find((n) => n.attributes['aria-label'] === 'Weekly spending budget (£)');
+  input.value = '100';
+  input.onchange();
+  assert.equal(ui.value().version, 9);
+  assert.equal(ui.value().months[0].weeklyBudget, 10000);
+  assert.equal(ui.value().audit.events.length, 1);
+  const summary = ui.all().find((n) => n.className === 'budget-summary');
+  assert.equal(summary.children[1].children[1].textContent, '£50.00');
+  assert.equal(summary.children[2].children[1].textContent, '£200.00');
+  const detail = ui.all().find((n) => n.id === 'weekly-allocation-detail');
+  assert.match(detail.textContent, /3 days through/);
+  ui.setToday('2027-01-13');
+  assert.equal(summary.children[1].children[1].textContent, '£50.00');
+  ui.setToday('2027-01-15');
+  assert.equal(summary.children[1].children[1].textContent, '£150.00');
+  assert.equal(ui.value().audit.events.length, 1);
+  input.value = '500';
+  input.onchange();
+  assert.equal(summary.children[1].children[0].textContent, 'Weekly budget shortfall');
+  assert.match(detail.textContent, /Shortfall: £250.00/);
+  input.value = '-1';
+  input.onchange();
+  assert.equal(ui.value().months[0].weeklyBudget, 50000);
+  assert.equal(ui.errors.length, 1);
+  input.value = '';
+  input.onchange();
+  assert.equal(ui.value().months[0].weeklyBudget, null);
+  assert.equal(summary.children[1].children[1].textContent, 'Set weekly budget');
+});
+
+test('unset weekly allowance explains missing figures and ended periods show their own state', () => {
+  const ui = setup();
+  const summary = ui.all().find((n) => n.className === 'budget-summary');
+  assert.equal(summary.children[1].children[1].textContent, 'Set weekly budget');
+  assert.equal(summary.children[2].children[1].textContent, 'Set weekly budget');
+  assert.equal(ui.value().months[0].weeklyBudget, undefined);
+  assert.equal(ui.value().audit, null);
+  ui.setToday('2027-01-29');
+  assert.equal(summary.children[1].children[1].textContent, 'Period ended');
+  assert.equal(summary.children[2].children[1].textContent, 'Period ended');
+});

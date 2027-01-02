@@ -282,3 +282,106 @@ test('payment reminders use calendar days and distinguish overdue, today and the
   assert.equal(c.paymentReminder('2028-03-01', '2028-02-23'), 'Due soon');
   assert.equal(c.paymentReminder('2027-03-29', '2027-03-28'), 'Due soon');
 });
+
+test('fixed weekly allocation reserves future weeks and carries the remainder without daily inflation', () => {
+  const m = c.newMonth('2027-01');
+  m.startDate = '2027-01-01';
+  m.endDate = '2027-01-29';
+  m.balance = 25000;
+  m.weeklyBudget = 10000;
+  let r = c.budgetTotals(m, '2027-01-12');
+  assert.equal(r.futureWeeks, 2);
+  assert.equal(r.futureWeekReserve, 20000);
+  assert.equal(r.currentWeekDays, 3);
+  assert.equal(r.currentWeekRemaining, 5000);
+  assert.equal(r.currentWeekEnd, '2027-01-14');
+  assert.equal(c.budgetTotals(m, '2027-01-13').currentWeekRemaining, 5000);
+  m.balance -= 1000;
+  assert.equal(c.budgetTotals(m, '2027-01-14').currentWeekRemaining, 4000);
+  r = c.budgetTotals(m, '2027-01-15');
+  assert.equal(r.currentWeekRemaining, 14000);
+  assert.equal(r.currentWeekDays, 7);
+  assert.equal(r.futureWeeks, 1);
+  assert.equal(c.budgetTotals(m, '2027-01-29').currentWeekRemaining, null);
+  assert.equal(c.budgetTotals(m, '2026-12-01').futureWeeks, 3);
+  m.balance = 5000;
+  assert.equal(c.budgetTotals(m, '2027-01-12').currentWeekRemaining, -15000);
+  m.weeklyBudget = 0;
+  assert.equal(c.budgetTotals(m, '2027-01-12').currentWeekRemaining, 5000);
+  delete m.weeklyBudget;
+  assert.equal(c.budgetTotals(m, '2027-01-12').currentWeekRemaining, null);
+});
+test('weekly allowance is additional to existing bills and reserves and rejects unsafe reserve totals', () => {
+  const m = c.newMonth('2027-01');
+  m.balance = 50000;
+  m.weeklyBudget = 10000;
+  m.regular = [{ description: 'Fictional bill', amount: 5000, date: '', paid: false }];
+  m.weekly = [
+    { description: 'Fictional commitment', weeklyAmount: 2000, nextPaymentDate: '2027-01-15' },
+  ];
+  m.saved = [{ description: 'Fictional savings', amount: 10000 }];
+  const r = c.budgetTotals(m, '2027-01-12');
+  assert.equal(r.remaining, 31000);
+  assert.equal(r.currentWeekRemaining, 11000);
+  m.weeklyBudget = Number.MAX_SAFE_INTEGER;
+  assert.throws(() => c.budgetTotals(m, '2027-01-12'));
+});
+test('weekly budget upgrades explicitly, validates and round trips through history and yearly extraction', () => {
+  const old = JSON.stringify(c.newBudget('2027-01-10'));
+  assert.equal(
+    c.recordBudgetChange(old, () => {}),
+    old,
+  );
+  const text = c.recordBudgetChange(old, (b) => {
+    b.version = 9;
+    b.months[0].weeklyBudget = 10000;
+  });
+  const b = c.parseBudget(text);
+  assert.equal(b.months[0].weeklyBudget, 10000);
+  assert.equal(b.audit.events[0].changes[0].after.weeklyBudget, 10000);
+  assert.equal(c.applyBudgetJSON(text, text), text);
+  const extracted = c.parseBudget(
+    c.createYearCopyText(c.planYearExtract(text, 'fictional.json', 2027)),
+  );
+  assert.equal(extracted.months[0].weeklyBudget, 10000);
+  const rollover = c.parseBudget(
+    c.createYearCopyText(c.planYearRollover(text, 'fictional.json', 2027, true)),
+  );
+  assert.equal(rollover.months[0].weeklyBudget, undefined);
+  const cleared = c.parseBudget(
+    c.recordBudgetChange(text, (copy) => {
+      copy.months[0].weeklyBudget = null;
+    }),
+  );
+  assert.equal(cleared.months[0].weeklyBudget, null);
+  for (const amount of [-1, 1.5, '100', Number.MAX_SAFE_INTEGER + 1]) {
+    const invalid = JSON.parse(text);
+    invalid.months[0].weeklyBudget = amount;
+    assert.throws(() => c.parseBudget(JSON.stringify(invalid)));
+  }
+  const invalid = JSON.parse(text);
+  invalid.version = 8;
+  assert.throws(() => c.parseBudget(JSON.stringify(invalid)));
+  const tampered = JSON.parse(text);
+  tampered.audit.events[0].changes[0].after.weeklyBudget = -1;
+  assert.throws(() => c.parseBudget(JSON.stringify(tampered)));
+});
+
+test('payday-anchored weekly allocation handles exact weeks, final days and leap days', () => {
+  const m = c.newMonth('2028-03');
+  m.startDate = '2028-02-01';
+  m.endDate = '2028-03-08';
+  m.balance = 25000;
+  m.weeklyBudget = 10000;
+  for (const [date, weeks, days, left] of [
+    ['2028-02-23', 1, 7, 15000],
+    ['2028-02-29', 1, 1, 15000],
+    ['2028-03-01', 0, 7, 25000],
+    ['2028-03-07', 0, 1, 25000],
+  ]) {
+    const r = c.budgetTotals(m, date);
+    assert.equal(r.futureWeeks, weeks);
+    assert.equal(r.currentWeekDays, days);
+    assert.equal(r.currentWeekRemaining, left);
+  }
+});

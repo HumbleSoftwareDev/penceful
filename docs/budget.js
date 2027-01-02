@@ -125,7 +125,7 @@ function parseBudget(text) {
   );
   if (
     budget.format !== 'penceful' ||
-    ![1, 2, 3, 4, 5, 6, 7, 8].includes(budget.version) ||
+    ![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(budget.version) ||
     budget.currency !== 'GBP' ||
     !Array.isArray(budget.months) ||
     budget.months.length > 1200
@@ -151,7 +151,9 @@ function parseBudget(text) {
   for (const m of budget.months) {
     const keys = ['month', 'startDate', 'endDate', 'balance', 'regular', 'saved', 'borrowed'];
     if (budget.version >= 7 && Object.hasOwn(m, 'income')) keys.push('income');
+    if (budget.version >= 9 && Object.hasOwn(m, 'weeklyBudget')) keys.push('weeklyBudget');
     exactKeys(m, budget.version >= 2 ? keys.concat('weekly') : keys);
+    if (m.weeklyBudget != null) pennies(m.weeklyBudget);
     if (Object.hasOwn(m, 'income') && m.income !== null) pennies(m.income);
     if (budget.version === 1) m.weekly = [];
     monthKey(m.month);
@@ -275,6 +277,14 @@ function budgetTotals(m, today) {
     addPennies(addPennies(m.balance, -unpaid), -reserve),
     -weeklyReserve,
   );
+  const futureWeeks = days ? Math.floor((days - 1) / 7) : 0;
+  const currentWeekDays = days ? days - futureWeeks * 7 : 0;
+  const futureWeekReserve = m.weeklyBudget == null ? null : pennies(m.weeklyBudget * futureWeeks);
+  const currentWeekRemaining =
+    !days || futureWeekReserve === null ? null : addPennies(remaining, -futureWeekReserve);
+  const currentWeekEnd = days
+    ? new Date((dateNumber(m.endDate) - futureWeeks * 7 - 1) * 86400000).toISOString().slice(0, 10)
+    : null;
   function rate(multiplier) {
     if (!days) return null;
     const numerator = BigInt(Math.abs(remaining)) * BigInt(multiplier),
@@ -285,6 +295,11 @@ function budgetTotals(m, today) {
     );
   }
   return {
+    futureWeeks,
+    currentWeekDays,
+    futureWeekReserve,
+    currentWeekRemaining,
+    currentWeekEnd,
     unpaid,
     saved,
     borrowed,

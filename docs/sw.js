@@ -1,6 +1,6 @@
 'use strict';
 // Cache application files only. User-opened JSON never enters Cache Storage.
-const CACHE = 'penceful-shell-v44';
+const CACHE = 'penceful-shell-v46';
 const FILES = [
   './',
   './index.html',

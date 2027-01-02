@@ -112,6 +112,7 @@ function renderBudget(text, today, onChange, onError) {
   const fieldLabels = {
     year: 'Year',
     income: 'Take-home income',
+    weeklyBudget: 'Weekly spending budget',
     category: 'Category',
     description: 'Description',
     amount: 'Amount',
@@ -126,7 +127,8 @@ function renderBudget(text, today, onChange, onError) {
     endDate: 'Next payday',
   };
   function historyValue(key, value) {
-    if (['amount', 'balance', 'weeklyAmount', 'income'].includes(key)) return money(value);
+    if (['amount', 'balance', 'weeklyAmount', 'income', 'weeklyBudget'].includes(key))
+      return money(value);
     if (typeof value === 'boolean') return value ? 'Yes' : 'No';
     return value === null || value === '' ? 'None' : String(value);
   }
@@ -265,7 +267,7 @@ function renderBudget(text, today, onChange, onError) {
   root.append(periodHeading);
   const period = el('details', undefined, 'period-controls');
   period.append(el('summary', 'Period'), nav);
-  if (value.version < 8)
+  if (value.version < 9)
     root.append(el('p', 'Saved edits upgrade this older file. Keep the original copy.', 'fine'));
   let month = budget.months.find((m) => m.month === displayedMonth);
   if (!month && budget.year !== null && Number(displayedMonth.slice(0, 4)) !== budget.year) {
@@ -375,8 +377,8 @@ function renderBudget(text, today, onChange, onError) {
   const amounts = [];
   for (const [title, amount] of [
     ['Available to spend', totals.remaining],
-    ['Per day', totals.perDay],
-    ['Per week', totals.perWeek],
+    ['Left this week', totals.currentWeekRemaining],
+    ['Reserved for future weeks', totals.futureWeekReserve],
   ]) {
     const card = el('div');
     const amountNode = el('strong', money(amount));
@@ -389,9 +391,11 @@ function renderBudget(text, today, onChange, onError) {
   const compactDaysNumber = el('strong');
   compactDays.append(compactDaysLabel, compactDaysNumber);
   summary.append(compactDays);
+  const weekDetail = el('p', '', 'fine');
+  weekDetail.id = 'weekly-allocation-detail';
   const daysNode = el('p', '', 'fine period-days');
   const meta = el('div', undefined, 'budget-meta');
-  meta.append(daysNode);
+  meta.append(weekDetail, daysNode);
   const alerts = el('div', undefined, 'budget-alerts');
   root.append(dashboard, ...Object.values(lists));
   function field(title, type, initial, handler, nonnegative = false) {
@@ -648,6 +652,29 @@ function renderBudget(text, today, onChange, onError) {
       }),
     ),
   );
+  const weeklyBudgetLabel = el('label', 'Weekly spending budget (£)');
+  const weeklyBudgetInput = el('input');
+  weeklyBudgetInput.type = 'text';
+  weeklyBudgetInput.inputMode = 'decimal';
+  weeklyBudgetInput.autocomplete = 'off';
+  weeklyBudgetInput.placeholder = 'Not set';
+  weeklyBudgetInput.value = month.weeklyBudget == null ? '' : (month.weeklyBudget / 100).toFixed(2);
+  weeklyBudgetInput.setAttribute('aria-label', 'Weekly spending budget (£)');
+  weeklyBudgetInput.onchange = () => {
+    try {
+      const amount =
+        weeklyBudgetInput.value.trim() === '' ? null : parseMoney(weeklyBudgetInput.value);
+      if (amount !== null) pennies(amount);
+      change((copy) => {
+        copy.version = Math.max(9, copy.version);
+        copy.months.find((m) => m.month === displayedMonth).weeklyBudget = amount;
+      }, false);
+    } catch (error) {
+      onError('Weekly spending budget: ' + error.message);
+    }
+  };
+  weeklyBudgetLabel.append(weeklyBudgetInput);
+  balanceFields.append(weeklyBudgetLabel);
   inputs.append(
     field('Period starts (payday)', 'date', month.startDate, (date) =>
       updateMonth((m) => {
@@ -1331,9 +1358,40 @@ function renderBudget(text, today, onChange, onError) {
     refreshBorrowingProgress();
     refreshIncome();
     summary.children[0].setAttribute('data-negative', String(totals.remaining < 0));
-    [totals.remaining, totals.perDay, totals.perWeek].forEach((amount, i) => {
-      amounts[i].textContent = money(amount);
-    });
+    [totals.remaining, totals.currentWeekRemaining, totals.futureWeekReserve].forEach(
+      (amount, i) => {
+        amounts[i].textContent =
+          i > 0 && !totals.days
+            ? 'Period ended'
+            : i > 0 && month.weeklyBudget == null
+              ? 'Set weekly budget'
+              : money(amount);
+      },
+    );
+    summary.children[1].setAttribute('data-negative', String(totals.currentWeekRemaining < 0));
+    summary.children[1].children[0].textContent =
+      totals.currentWeekRemaining < 0 ? 'Weekly budget shortfall' : 'Left this week';
+    weekDetail.textContent = !totals.days
+      ? 'Period ended'
+      : month.weeklyBudget == null
+        ? 'Set a weekly spending budget for this period.'
+        : (totals.currentWeekRemaining < 0
+            ? 'Shortfall: ' + money(-totals.currentWeekRemaining) + '. '
+            : '') +
+          totals.currentWeekDays +
+          (totals.currentWeekDays === 1 ? ' day' : ' days') +
+          ' through ' +
+          new Intl.DateTimeFormat('en-GB', {
+            day: 'numeric',
+            month: 'short',
+            timeZone: 'UTC',
+          }).format(new Date(totals.currentWeekEnd + 'T12:00:00Z')) +
+          ' · ' +
+          totals.futureWeeks +
+          (totals.futureWeeks === 1 ? ' future week' : ' future weeks') +
+          ' at ' +
+          money(month.weeklyBudget) +
+          '. After existing bills and reserves.';
     daysNode.textContent =
       today < month.startDate
         ? totals.days + ' days in period'

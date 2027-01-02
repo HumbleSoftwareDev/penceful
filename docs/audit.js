@@ -45,6 +45,7 @@ function auditEntities(snapshot) {
       endDate: month.endDate,
       balance: month.balance,
       ...(Object.hasOwn(month, 'income') ? { income: month.income } : {}),
+      ...(Object.hasOwn(month, 'weeklyBudget') ? { weeklyBudget: month.weeklyBudget } : {}),
     });
     for (const kind of auditKinds)
       for (const row of month[kind]) put(kind, month.month, row.entryId, row);
@@ -215,7 +216,7 @@ function validateBudgetAudit(budget) {
   parseBudget(
     JSON.stringify({
       format: 'penceful',
-      version: 8,
+      version: 9,
       currency: 'GBP',
       year: null,
       source: null,
@@ -282,7 +283,9 @@ function validateBudgetAudit(budget) {
             'endDate',
             'balance',
             ...(Object.hasOwn(value, 'income') ? ['income'] : []),
+            ...(Object.hasOwn(value, 'weeklyBudget') ? ['weeklyBudget'] : []),
           ]);
+          if (value.weeklyBudget != null) pennies(value.weeklyBudget);
           if (Object.hasOwn(value, 'income') && value.income !== null) pennies(value.income);
           monthKey(value.month);
           pennies(value.balance, true);
